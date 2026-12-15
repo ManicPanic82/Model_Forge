@@ -51,6 +51,20 @@ The interface will expose this as a straightforward guided workflow, while retai
 - [Testing strategy](TESTING_STRATEGY.md)
 - [Architecture decisions](DECISIONS.md)
 
+## Quick start
+
+Create a Python 3.12 virtual environment, then install only the desktop application and test tools:
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -e ".[dev]"
+python -m model_forge
+```
+
+The optional training and dataset dependencies are deliberately not installed by the desktop quick start. They will be added only when their corresponding workflow is ready and the compatibility checks pass.
+
 ## Project status
 
 **Stage 0: research and architecture.** No application implementation has started. The next milestone is the verified foundation and a minimal runnable desktop shell, not an immediate attempt to train a production assistant.
