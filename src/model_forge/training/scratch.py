@@ -127,6 +127,7 @@ def train_scratch_model(
     resume_from: str | Path | None = None,
     cancel_event: Any = None,
     progress: Callable[[int, dict[str, float | str]], None] | None = None,
+    run_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Train a decoder on packed token IDs; return metrics and checkpoint path."""
     config = config or ScratchTrainingConfig()
@@ -202,6 +203,8 @@ def train_scratch_model(
             raise ValueError("max_steps cannot be lower than the checkpoint step.")
         if checkpoint.get("model_config") != model_config:
             raise ValueError("Resume checkpoint model architecture does not match.")
+        if checkpoint.get("run_metadata") != run_metadata:
+            raise ValueError("Resume checkpoint dataset/tokenizer lineage does not match.")
         model.load_state_dict(checkpoint["model"])
         optimiser.load_state_dict(checkpoint["optimiser"])
         start_step = int(checkpoint["step"])
@@ -232,6 +235,7 @@ def train_scratch_model(
             "step": step,
             "config": asdict(config),
             "model_config": model_config,
+            "run_metadata": run_metadata,
             "model": model.state_dict(),
             "optimiser": optimiser.state_dict(),
             "batch_generator_state": generator.get_state(),
@@ -287,4 +291,5 @@ def train_scratch_model(
         "checkpoint": checkpoint_path,
         "metrics": metrics_path,
         "history": history,
+        "run_metadata": run_metadata,
     }
