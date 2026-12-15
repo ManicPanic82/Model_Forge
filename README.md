@@ -1,0 +1,60 @@
+# Model Forge
+
+**Model Forge** is a Windows-first desktop laboratory for creating, training, fine-tuning, evaluating and exporting language models. Its purpose is to make the complete model-development lifecycle understandable and repeatable, from a small transformer built from random initialisation to an instruction-following model that can call tools and run locally.
+
+The project is designed around three principles:
+
+1. **Small-GPU realism.** Workflows must be honest about memory, compute, compatibility and expected results. A 6 GB GPU is a real constraint, not a footnote.
+2. **A usable path from experiment to deployment.** A model is not finished when training stops. It must be evaluated, packaged, converted where supported and tested in its target runtime.
+3. **Reproducibility and visibility.** Datasets, configurations, checkpoints, metrics, hardware, transformations and exports must be traceable.
+
+## What it will do
+
+- Create small decoder-only transformer models from scratch.
+- Continue pretraining compatible existing models.
+- Fine-tune models using LoRA, QLoRA and, where hardware permits, full fine-tuning.
+- Integrate Unsloth as a first-class fine-tuning backend and familiar workflow.
+- Import datasets from Hugging Face Hub and local files.
+- Prepare, inspect, clean, split and version datasets.
+- Train instruction-following and tool-using behaviours.
+- Evaluate general capability, instruction adherence, tool selection, tool arguments and regression.
+- Visualise training and optimisation through live metrics and a detailed timeline.
+- Maintain a local model registry with lineage and reproducibility metadata.
+- Export Hugging Face-style model directories and, for supported architectures, GGUF/Ollama packages.
+
+## What it will not pretend to do
+
+Model Forge will not claim that a tiny randomly initialised model is equivalent to a pretrained assistant. Scratch training is an educational and research capability first. Useful assistants on modest hardware will generally come from carefully selected pretrained bases, then targeted adaptation and evaluation.
+
+It will not merge the VRAM of different graphics cards, promise that every model architecture can be exported to GGUF, or silently run an incompatible CUDA stack. Hardware and backend limitations will be shown before a job starts.
+
+## Initial target environment
+
+The first supported development environment is Windows 10/11 with NVIDIA CUDA. The initial optimisation target is a single 6 GB NVIDIA GPU, with CPU/RAM-aware fallbacks. Other hardware and operating systems can be added after the core workflow is stable.
+
+## Product workflow
+
+**Choose a model path → prepare data → configure training → run and observe → evaluate → register → export → validate in the target runtime.**
+
+The interface will expose this as a straightforward guided workflow, while retaining advanced controls for users who want them.
+
+## Documentation
+
+- [Roadmap](ROADMAP.md)
+- [Architecture](ARCHITECTURE.md)
+- [Research notes](RESEARCH.md)
+- [Hardware strategy](HARDWARE.md)
+- [Model strategy](MODEL_STRATEGY.md)
+- [Dataset strategy](DATASET_STRATEGY.md)
+- [Tool-use design](TOOL_USE.md)
+- [Export strategy](EXPORT_STRATEGY.md)
+- [Testing strategy](TESTING_STRATEGY.md)
+- [Architecture decisions](DECISIONS.md)
+
+## Project status
+
+**Stage 0: research and architecture.** No application implementation has started. The next milestone is the verified foundation and a minimal runnable desktop shell, not an immediate attempt to train a production assistant.
+
+## Guiding rule
+
+Every feature must earn its place by improving model quality, workflow clarity, reproducibility or deployment reliability. Avoid unnecessary dependencies and avoid building a second implementation of an optimisation that a mature backend already provides.
