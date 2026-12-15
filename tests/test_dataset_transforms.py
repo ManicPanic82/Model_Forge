@@ -19,7 +19,7 @@ def test_preserve_tool_call_messages():
 def test_deduplicate_and_split_reproducibly(tmp_path):
     source = tmp_path / "source.jsonl"
     rows = [{"instruction":f"Question {i}","output":f"Answer {i}"} for i in range(100)]
-    rows.append(rows[0])
+    rows.append({**rows[0], "source": "alternate-metadata"})
     source.write_text("\n".join(json.dumps(row) for row in rows)+"\n", encoding="utf-8")
     first = prepare_dataset(source, tmp_path / "prepared", seed=77)
     second = prepare_dataset(source, tmp_path / "prepared", seed=77)

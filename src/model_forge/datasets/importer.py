@@ -88,9 +88,8 @@ def _iter_records(path: Path) -> Iterator[dict[str, Any]]:
             from datasets import load_dataset
         except ImportError as exc:
             raise DatasetImportError(
-                "Parquet import requires the optional datasets extra; install the datasets extra to enable it.",
+                "Parquet import requires the optional datasets extra. Install the datasets extra to enable it."
             ) from exc
-        dataset = load_dataset("parquet", data_files=str(path), split="train")
         for item in dataset:
             yield dict(item)
         return
