@@ -79,10 +79,10 @@ class MainWindow(QMainWindow):
         layout.addWidget(section)
 
         status = QLabel(
-            "Scratch-training workflow is now connected\\n"
-            "• Prepare datasets, train a tokenizer and synchronise model vocabulary.\\n"
-            "• Launch scratch training with validation, cancellation and checkpoint resume.\\n"
-            "• Follow real training and validation loss in Live Timeline.\\n"
+            "Scratch-training workflow is now connected\n"
+            "• Prepare datasets, train a tokenizer and synchronise model vocabulary.\n"
+            "• Launch scratch training with validation, cancellation and checkpoint resume.\n"
+            "• Follow real training and validation loss in Live Timeline.\n"
             "• PyTorch and fine-tuning dependencies remain optional; nothing downloads automatically."
         )
         status.setWordWrap(True)
