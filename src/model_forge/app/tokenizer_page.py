@@ -18,7 +18,9 @@ class TokenizerPage(QWidget):
     def __init__(self, jobs: JobManager, settings: SettingsStore | None = None) -> None:
         super().__init__()
         self._jobs = jobs
-        self._settings = settings or SettingsStore()\n        self._tokenizer_job_id: str | None = None\n        self._stream_job_id: str | None = None
+        self._settings = settings or SettingsStore()
+        self._tokenizer_job_id: str | None = None
+        self._stream_job_id: str | None = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(10)
