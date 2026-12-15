@@ -11,7 +11,7 @@ from model_forge.app.dataset_page import DatasetPage
 from model_forge.app.hardware_page import HardwarePage
 from model_forge.app.jobs_page import JobsPage
 from model_forge.app.settings_page import SettingsPage
-from model_forge.app.tokenizer_page import TokenizerPage
+from model_forge.app.tokenizer_page import TokenizerPage\nfrom model_forge.app.training_page import TrainingPage
 from model_forge.core.jobs import JobManager
 
 
@@ -33,10 +33,7 @@ class MainWindow(QMainWindow):
         tabs.addTab(DatasetPage(self.job_manager), "Dataset Studio")
         tabs.addTab(TokenizerPage(self.job_manager), "Tokenizer Studio")
         tabs.addTab(JobsPage(self.job_manager), "Jobs")
-        tabs.addTab(self._placeholder_page(
-            "Training Studio",
-            "Configure and launch a reproducible training run.",
-        ), "Training Studio")
+        tabs.addTab(TrainingPage(self.job_manager), "Training Studio")
         tabs.addTab(self._placeholder_page(
             "Live Optimisation Timeline",
             "Live training events, metrics, throughput and hardware telemetry.",
