@@ -5,7 +5,7 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
-from model_forge import __version__
+from model_forge import __version__\nfrom model_forge.app.hardware_page import HardwarePage
 
 
 class MainWindow(QMainWindow):
