@@ -18,6 +18,7 @@ def test_config_syncs_vocabulary_from_verified_manifest(tmp_path):
     }), encoding="utf-8")
     updated = config_for_tokenizer(ModelConfig(), manifest)
     assert updated.vocab_size == 2048
+    assert updated.tokenizer_sha256 == digest
     assert ModelConfig().vocab_size == 8192
 
 
