@@ -52,7 +52,7 @@ def test_train_tokenizer_and_prepare_disk_backed_token_stream(tmp_path):
         for _ in range(8)
     ]
     source.write_text(
-        "".join(json.dumps(row) + "\\n" for row in rows), encoding="utf-8"
+        "".join(json.dumps(row) + chr(10) for row in rows), encoding="utf-8"
     )
     trained = train_bpe_tokenizer(source, tmp_path / "tokenizers", 512, 1)
     token_stream = prepare_token_stream(
