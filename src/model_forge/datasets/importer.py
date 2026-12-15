@@ -11,6 +11,12 @@ from pathlib import Path
 from typing import Any, Iterator
 
 
+def safe_dataset_component(value: str) -> str:
+    """Return a filesystem-safe single path component."""
+    cleaned = "".join(ch if ch.isalnum() or ch in "._-" else "-" for ch in value.strip())
+    cleaned = cleaned.strip(".-").replace("..", "-")
+    return cleaned[:100] or "dataset"
+
 SUPPORTED_SUFFIXES = {".csv", ".json", ".jsonl", ".ndjson", ".txt", ".parquet"}
 
 
@@ -144,7 +150,7 @@ def import_dataset(
         raise DatasetImportError(f"Unsupported file type: {path.suffix or '(no extension)'}")
 
     digest = hashlib.sha256()
-    dataset_id = f"{path.stem}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}"
+    dataset_id = f"{safe_dataset_component(path.stem)}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}"
     destination = Path(output_root).expanduser().resolve() / dataset_id
     destination.mkdir(parents=True, exist_ok=False)
     output_path = destination / "records.jsonl"

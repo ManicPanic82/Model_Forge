@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from model_forge.datasets.importer import DatasetImportError, ImportResult
+from model_forge.datasets.importer import DatasetImportError, ImportResult, safe_dataset_component
 
 
 def import_hub_dataset(
@@ -57,9 +57,10 @@ def import_hub_dataset(
         # Hub metadata is advisory; the import still records that it was not verified.
         pass
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    safe_id = identifier.replace("/", "--")
-    dataset_id_out = f"{safe_id}-{split}-{stamp}"
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    safe_id = safe_dataset_component(identifier.replace("/", "--"))
+    safe_split = safe_dataset_component(split)
+    dataset_id_out = f"{safe_id}-{safe_split}-{stamp}"
     destination = Path(output_root).expanduser().resolve() / dataset_id_out
     destination.mkdir(parents=True, exist_ok=False)
     output_path = destination / "records.jsonl"
