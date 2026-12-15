@@ -64,3 +64,20 @@ def test_training_refuses_to_overwrite_existing_run(tmp_path):
     train_scratch_model(tiny_model(), tokens, tmp_path, config)
     with pytest.raises(FileExistsError, match="Choose a new output folder"):
         train_scratch_model(tiny_model(), tokens, tmp_path, config)
+
+
+def test_resume_rejects_changed_dataset_lineage(tmp_path):
+    tokens = torch.randint(0, 512, (256,))
+    config = ScratchTrainingConfig(
+        max_steps=1, batch_size=2, sequence_length=8,
+        eval_interval=0, checkpoint_interval=1,
+    )
+    initial = train_scratch_model(
+        tiny_model(), tokens, tmp_path, config, run_metadata={"dataset_sha256": "a"}
+    )
+    with pytest.raises(ValueError, match="lineage"):
+        train_scratch_model(
+            tiny_model(), tokens, tmp_path, config,
+            resume_from=initial["checkpoint"],
+            run_metadata={"dataset_sha256": "b"},
+        )
