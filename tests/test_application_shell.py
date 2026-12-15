@@ -14,7 +14,7 @@ def test_main_window_has_expected_workflow_tabs(qtbot):
     assert labels == [
         "Dashboard",
         "Hardware",
-        "Model Studio",
+        "Architecture Studio",
         "Dataset Studio",
         "Jobs",
         "Training Studio",

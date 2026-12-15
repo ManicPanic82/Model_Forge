@@ -61,11 +61,13 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 4: Architecture Studio and tokenizer pipeline
 
-- Define a constrained family of decoder-only transformer configurations.
-- Implement tokenizer training and special-token management.
-- Provide parameter-count, context-length and approximate memory estimates.
-- Validate model configuration before allocating GPU memory.
-- Save architecture and tokenizer manifests.
+**Progress:** validated decoder configuration, GQA/RoPE/RMSNorm/SwiGLU constraints, parameter counting, transparent static memory estimates and JSON config persistence are implemented. Tokenizer training and model-manifest integration remain open.
+
+- [x] Define a constrained decoder-only Transformer configuration.
+- [ ] Implement tokenizer training and special-token management.
+- [x] Provide parameter-count, context-length and approximate memory estimates.
+- [x] Validate model configuration before allocating GPU memory.
+- [x] Save architecture configuration as JSON.
 
 **Acceptance:** configuration validation catches incompatible dimensions and invalid settings; tokenizer can be saved, loaded and round-tripped.
 

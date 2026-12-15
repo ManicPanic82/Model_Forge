@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
 from model_forge import __version__
+from model_forge.app.architecture_page import ArchitecturePage
 from model_forge.app.dataset_page import DatasetPage
 from model_forge.app.hardware_page import HardwarePage
 from model_forge.app.jobs_page import JobsPage
@@ -27,10 +28,7 @@ class MainWindow(QMainWindow):
         tabs.setDocumentMode(True)
         tabs.addTab(self._dashboard_page(), "Dashboard")
         tabs.addTab(HardwarePage(), "Hardware")
-        tabs.addTab(self._placeholder_page(
-            "Model Studio",
-            "Create a model from scratch or select a pretrained base.",
-        ), "Model Studio")
+        tabs.addTab(ArchitecturePage(), "Architecture Studio")
         tabs.addTab(DatasetPage(self.job_manager), "Dataset Studio")
         tabs.addTab(JobsPage(self.job_manager), "Jobs")
         tabs.addTab(self._placeholder_page(

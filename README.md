@@ -36,7 +36,7 @@ The first supported development environment is Windows 10/11 with NVIDIA CUDA. T
 
 **Choose a model path → prepare data → configure training → run and observe → evaluate → register → export → validate in the target runtime.**
 
-The interface will expose this as a straightforward guided workflow, while retaining advanced controls for users who want them.
+The interface will expose this as a straightforward guided workflow, while retaining advanced controls for users who want them. Architecture Studio now provides the first validated Forge-001 configuration and memory estimate.
 
 ## Documentation
 

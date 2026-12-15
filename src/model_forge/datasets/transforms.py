@@ -75,6 +75,19 @@ def prepare_dataset(
     counts = dict.fromkeys(names, 0)
     digests = {name: hashlib.sha256() for name in names}
     seen: set[str] = set()
+    source_digest = hashlib.sha256()
+    source_manifest_path = input_path.parent / "manifest.json"
+    source_manifest: dict[str, Any] = {}
+    if source_manifest_path.is_file():
+        try:
+            loaded_manifest = json.loads(source_manifest_path.read_text(encoding="utf-8"))
+            if isinstance(loaded_manifest, dict):
+                source_manifest = loaded_manifest
+        except (OSError, json.JSONDecodeError):
+            source_manifest = {}
+    with input_path.open("rb") as hash_handle:
+        for chunk in iter(lambda: hash_handle.read(1024 * 1024), b""):
+            source_digest.update(chunk)
     duplicates = 0
     processed = 0
     try:
@@ -124,6 +137,9 @@ def prepare_dataset(
         manifest = {
             "schema_version": 1, "dataset_id": output_id, "source_path": str(input_path),
             "created_at": datetime.now(timezone.utc).isoformat(), "seed": seed,
+            "source_sha256": source_digest.hexdigest(),
+            "source_license": source_manifest.get("license"),
+            "source_manifest": str(source_manifest_path) if source_manifest else None,
             "ratios": {"train": train_ratio, "validation": validation_ratio, "test": test_ratio},
             "source_records": processed, "unique_valid_records": valid,
             "duplicates_removed": duplicates, "invalid_records": counts["invalid"],
