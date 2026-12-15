@@ -20,6 +20,7 @@ def test_main_window_has_expected_workflow_tabs(qtbot):
         "Live Timeline",
         "Evaluation",
         "Registry",
+        "Settings",
         "Export",
     ]
 
