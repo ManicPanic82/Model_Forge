@@ -67,7 +67,7 @@ The optional training, dataset and tokenizer dependencies are deliberately not i
 
 ## Project status
 
-**Phase 5: Scratch Training Engine in progress.** The application shell, hardware diagnostics, dataset preparation, validated architecture configuration and optional tokenizer training are implemented. The first PyTorch decoder now provides RMSNorm, RoPE, GQA causal attention, SwiGLU and next-token loss. Training orchestration and checkpointing are the next milestone.
+**Phase 5: Scratch Training Engine in progress.** The application shell, hardware diagnostics, dataset preparation, validated architecture configuration and optional tokenizer training are implemented. The first PyTorch decoder provides RMSNorm, RoPE, GQA causal attention, SwiGLU and correctly shifted next-token loss. A resumable training engine adds deterministic token-window batches, gradient accumulation, clipping, validation metrics, cancellation and atomic checkpoints. Training Studio and Live Timeline integration are next.
 
 ## Guiding rule
 
