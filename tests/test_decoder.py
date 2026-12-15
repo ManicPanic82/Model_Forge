@@ -29,6 +29,25 @@ def test_decoder_forward_logits_and_next_token_loss():
     assert torch.isfinite(result.loss)
 
 
+def test_loss_is_calculated_from_next_token_shift():
+    model = ForgeDecoderForCausalLM(tiny_config())
+    tokens = torch.randint(0, 512, (2, 8))
+    result = model(tokens, labels=tokens)
+    expected = torch.nn.functional.cross_entropy(
+        result.logits[:, :-1, :].reshape(-1, 512),
+        tokens[:, 1:].reshape(-1),
+    )
+    assert torch.allclose(result.loss, expected)
+
+
+def test_single_token_input_is_valid_for_inference_but_not_training():
+    model = ForgeDecoderForCausalLM(tiny_config())
+    token = torch.randint(0, 512, (1, 1))
+    assert model(token).logits.shape == (1, 1, 512)
+    with pytest.raises(ValueError, match="At least two tokens"):
+        model(token, labels=token)
+
+
 def test_decoder_backward_updates_parameters():
     model = ForgeDecoderForCausalLM(tiny_config())
     tokens = torch.randint(0, 512, (2, 12))
