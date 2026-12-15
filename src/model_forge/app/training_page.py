@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import (
     QFileDialog, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel,
-    QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget,
+    QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget, QLineEdit,
 )
 
 from model_forge.core.jobs import JobManager
@@ -101,9 +101,9 @@ class TrainingPage(QWidget):
         intro.setWordWrap(True)
         form = QFormLayout()
 
-        self.config_path = QLineEditPath("No model config selected")
-        self.token_path = QLineEditPath("No token stream selected")
-        self.output_path = QLineEditPath(str(Path.home() / "ModelForgeRuns" / "Forge-001"))
+        self.config_path = QLineEdit("No model config selected")
+        self.token_path = QLineEdit("No token stream selected")
+        self.output_path = QLineEdit(str(Path.home() / "ModelForgeRuns" / "Forge-001"))
         form.addRow("Architecture config", self._browse_row(self.config_path, "config"))
         form.addRow("Packed token stream", self._browse_row(self.token_path, "tokens"))
         form.addRow("Run output folder", self._browse_row(self.output_path, "output"))
