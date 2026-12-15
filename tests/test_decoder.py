@@ -1,0 +1,70 @@
+import pytest
+
+torch = pytest.importorskip("torch")
+
+from model_forge.models.config import ModelConfig
+from model_forge.models.decoder import ForgeDecoderForCausalLM, RMSNorm
+
+
+def tiny_config(**overrides):
+    values = dict(
+        vocab_size=512,
+        hidden_size=64,
+        num_hidden_layers=2,
+        num_attention_heads=4,
+        num_key_value_heads=2,
+        intermediate_size=128,
+        max_position_embeddings=128,
+    )
+    values.update(overrides)
+    return ModelConfig(**values)
+
+
+def test_decoder_forward_logits_and_next_token_loss():
+    model = ForgeDecoderForCausalLM(tiny_config())
+    tokens = torch.randint(0, 512, (2, 16))
+    result = model(tokens, labels=tokens)
+    assert result.logits.shape == (2, 16, 512)
+    assert result.loss is not None
+    assert torch.isfinite(result.loss)
+
+
+def test_decoder_backward_updates_parameters():
+    model = ForgeDecoderForCausalLM(tiny_config())
+    tokens = torch.randint(0, 512, (2, 12))
+    before = model.embed_tokens.weight.detach().clone()
+    result = model(tokens, labels=tokens)
+    result.loss.backward()
+    assert model.embed_tokens.weight.grad is not None
+    assert torch.isfinite(model.embed_tokens.weight.grad).all()
+    optimiser = torch.optim.AdamW(model.parameters(), lr=1e-3)
+    optimiser.step()
+    assert not torch.equal(before, model.embed_tokens.weight.detach())
+
+
+def test_decoder_supports_single_kv_head_and_tied_embeddings():
+    model = ForgeDecoderForCausalLM(tiny_config(num_key_value_heads=1))
+    assert model.lm_head is None
+    tokens = torch.randint(0, 512, (1, 1))
+    assert model(tokens).logits.shape == (1, 1, 512)
+
+
+def test_decoder_rejects_context_overflow_and_bad_shapes():
+    model = ForgeDecoderForCausalLM(tiny_config(max_position_embeddings=128))
+    with pytest.raises(ValueError, match="exceeds configured context"):
+        model(torch.ones((1, 129), dtype=torch.long))
+    with pytest.raises(ValueError, match="same"):
+        model(torch.ones((1, 4), dtype=torch.long), labels=torch.ones((1, 3), dtype=torch.long))
+
+
+def test_decoder_rejects_invalid_configuration_before_allocation():
+    with pytest.raises(ValueError, match="Invalid model configuration"):
+        ForgeDecoderForCausalLM(tiny_config(num_attention_heads=3))
+
+
+def test_rmsnorm_preserves_input_shape_and_dtype():
+    norm = RMSNorm(64)
+    values = torch.randn(2, 5, 64)
+    result = norm(values)
+    assert result.shape == values.shape
+    assert result.dtype == values.dtype
