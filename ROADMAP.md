@@ -75,15 +75,16 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 5: Scratch Training Engine
 
-**Progress:** first real PyTorch decoder implementation is present: RMSNorm, RoPE, grouped-query causal attention, SwiGLU, tied/untied output head and next-token loss. Training orchestration, deterministic data batching, validation, checkpoint/resume and UI integration remain open.
+**Progress:** first PyTorch decoder and a resumable scratch-training engine are implemented. The engine supports deterministic token-window sampling, gradient accumulation, clipping, validation loss, JSONL metrics, cancellation and atomic checkpoints containing model, optimizer and RNG state. Dataset-to-token-stream preparation, mixed precision, activation checkpointing and UI integration remain open.
 
 - [x] Implement a small, readable PyTorch decoder-only model.
 - [x] Implement causal next-token forward and loss calculation.
-- [ ] Add deterministic training batches and gradient accumulation.
-- [ ] Add gradient clipping, validation loss and metric recording.
+- [x] Add deterministic token-window batches and gradient accumulation.
+- [x] Add gradient clipping, validation loss and metric recording.
 - [ ] Add safe mixed precision and optional activation checkpointing.
-- [ ] Add atomic checkpoint save/resume with optimizer and RNG state.
-- [ ] Add a CPU smoke-training test and hardware-gated GPU test.
+- [x] Add atomic checkpoint save/resume with optimizer and RNG state.
+- [x] Add CPU smoke-training and checkpoint-resume tests (execution requires optional PyTorch).
+- [ ] Add a hardware-gated GPU integration test.
 - [ ] Connect the training engine to Training Studio and Live Timeline.
 
 **Acceptance:** deterministic smoke test overfits a tiny dataset; loss and checkpoints are recorded; interrupted training resumes; CPU test path works; GPU test is optional and hardware-gated.
