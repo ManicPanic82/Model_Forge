@@ -42,3 +42,8 @@ def test_invalid_config_cannot_be_saved(tmp_path):
 def test_zero_attention_heads_returns_validation_error_not_exception():
     errors = ModelConfig(num_attention_heads=0).validate()
     assert any("head count" in error for error in errors)
+
+
+def test_invalid_tokenizer_fingerprint_is_rejected():
+    config = ModelConfig(tokenizer_sha256="not-a-sha")
+    assert any("64-character hexadecimal" in error for error in config.validate())
