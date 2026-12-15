@@ -1,0 +1,165 @@
+# Model Forge Roadmap
+
+This roadmap is the project delivery contract. A phase is complete only when its acceptance criteria are met and tested. Phase numbers describe dependency order, not promises of calendar dates.
+
+## Phase 0: Research and architecture
+
+**Status: documentation baseline**
+
+- [x] Define product scope and development principles.
+- [x] Define Windows-first, small-GPU strategy.
+- [x] Define scratch, continued-pretraining and fine-tuning tracks.
+- [x] Define dataset, tool-use, evaluation and export architecture.
+- [x] Record risks and architecture decisions.
+- [ ] Verify exact model candidates, licenses, model cards and export support before choosing the first production base.
+- [ ] Verify the actual installed Python/CUDA/PyTorch environment before selecting dependency pins.
+
+**Exit criteria:** decisions and assumptions are documented; unresolved items are explicitly listed rather than silently treated as facts.
+
+## Phase 1: Application foundation
+
+- Establish package layout, configuration, logging and typed domain models.
+- Build a PySide6 desktop shell with navigation and a simple guided workflow.
+- Add SQLite metadata storage and migrations.
+- Add background job infrastructure with cancellation and structured events.
+- Add settings for model, dataset, cache, output and temporary directories.
+- Add dependency preflight and diagnostic report.
+
+**Acceptance:** app launches on the target Windows environment; UI remains responsive during a simulated job; settings persist; logs identify failures clearly; unit tests pass.
+
+## Phase 2: Hardware and runtime detection
+
+- Detect CPU, RAM, GPU devices, VRAM and driver/runtime information.
+- Detect PyTorch CUDA availability and per-device compute capability.
+- Probe optional training backends independently.
+- Estimate memory requirements and warn about unsafe configurations.
+- Distinguish supported, experimental and unsupported device/backend combinations.
+
+**Acceptance:** detection report is accurate on the GTX 1660 and GTX 980 system; no claim of pooled VRAM; failed optional probes do not prevent the application from opening.
+
+## Phase 3: Dataset Studio
+
+- Import Hugging Face datasets by repository, configuration and split.
+- Import local JSONL, JSON, CSV, TXT and Parquet where supported by installed dependencies.
+- Preview samples and identify schemas.
+- Normalise text and conversational records into a canonical internal format.
+- Add deduplication, quality checks, filtering and train/validation/test splitting.
+- Record source, license metadata, transformations and content hashes.
+
+**Acceptance:** imported data can be inspected, transformed, split and reopened reproducibly; invalid rows are reported; original source data is not silently overwritten.
+
+## Phase 4: Architecture Studio and tokenizer pipeline
+
+- Define a constrained family of decoder-only transformer configurations.
+- Implement tokenizer training and special-token management.
+- Provide parameter-count, context-length and approximate memory estimates.
+- Validate model configuration before allocating GPU memory.
+- Save architecture and tokenizer manifests.
+
+**Acceptance:** configuration validation catches incompatible dimensions and invalid settings; tokenizer can be saved, loaded and round-tripped.
+
+## Phase 5: Scratch Training Engine
+
+- Implement a small, readable PyTorch decoder-only model.
+- Start with a tiny parameter scale and a small demonstrator corpus.
+- Add causal next-token training, validation loss and checkpointing.
+- Add mixed precision only when supported and numerically safe.
+- Add gradient accumulation, clipping, optional activation checkpointing and resumable runs.
+- Preserve compatibility with the chosen Hugging Face model conventions where practical.
+
+**Acceptance:** deterministic smoke test overfits a tiny dataset; loss and checkpoints are recorded; interrupted training resumes; CPU test path works; GPU test is optional and hardware-gated.
+
+## Phase 6: Fine-tuning Studio
+
+- Integrate Transformers, PEFT and TRL through isolated backend adapters.
+- Support supervised fine-tuning and LoRA.
+- Add QLoRA when the selected quantisation backend is compatible with the installed Windows environment.
+- Add full fine-tuning only when resource estimates show it is viable.
+- Integrate Unsloth as an optional first-class backend, not a mandatory dependency.
+- Provide familiar dataset, training, adapter and output controls.
+- Keep base model and adapter lineage separate.
+
+**Acceptance:** a small supported base can complete a short SFT run; adapter is saved and reloadable; backend and versions are recorded; unsupported hardware is rejected or clearly marked experimental before launch.
+
+## Phase 7: Instruction and tool-use training
+
+- Define a canonical conversational dataset format.
+- Support assistant tool-call messages, tool responses and tool schemas.
+- Add examples for tool selection, argument construction, multi-step workflows and tool-error recovery.
+- Build a separate safe tool runtime broker.
+- Add tool-use evaluation sets and regression tests.
+
+**Acceptance:** model can be trained and evaluated on a controlled tool-use task; model output alone never directly executes a tool; broker validates schemas and permissions.
+
+## Phase 8: Evaluation Laboratory
+
+- Evaluate held-out loss and perplexity where meaningful.
+- Add instruction-following and structured-output checks.
+- Add tool-use evaluation, including argument validity and multi-turn outcomes.
+- Add task-specific evaluation suites and human review.
+- Compare base, adapter and merged model results.
+- Track regressions and data contamination risks.
+
+**Acceptance:** each registered release has a reproducible evaluation report; comparisons use the same test suite and disclose configuration.
+
+## Phase 9: Model Registry and export
+
+- Register base models, adapters, checkpoints, merged models and releases.
+- Record dataset hashes, source model revision, training configuration, software versions and hardware.
+- Export Hugging Face-style directories.
+- Convert supported architectures to GGUF using llama.cpp tooling.
+- Quantise selected GGUF variants.
+- Generate Ollama Modelfiles and import instructions.
+- Run post-export smoke tests and target-runtime validation.
+
+**Acceptance:** exported artifact can be loaded by its intended runtime; unsupported architectures fail with actionable explanation; lineage and evaluation report travel with the artifact.
+
+## Phase 10: Advanced model development
+
+- Continued pretraining workflows.
+- Preference optimisation such as DPO when justified by data and evaluation.
+- Distillation experiments.
+- Advanced optimisers and scheduler experiments.
+- Ablation studies, hyperparameter sweeps and experiment comparison.
+- Better multi-GPU scheduling only after single-GPU reliability.
+
+**Acceptance:** each advanced method is a separately tested capability with reproducible experiment metadata.
+
+## Phase 11: Autonomous Model Laboratory
+
+- Recommend model/data/configuration choices from hardware and task constraints.
+- Identify weak evaluation categories and suggest targeted experiments.
+- Queue controlled experiments with user-defined budgets.
+- Compare checkpoints and detect regressions.
+- Recommend a candidate release with evidence.
+- Require approval for costly, destructive or externally consequential actions.
+
+**Acceptance:** recommendations are evidence-backed; experiments have limits and can be stopped; no automatic promotion without configured release policy.
+
+## First demonstrator: Forge-001
+
+Forge-001 is a small randomly initialised decoder-only model used to prove the scratch-training pipeline. Target scale is approximately 10M parameters, adjusted after configuration and memory tests. It is not intended to be a competitive general-purpose assistant.
+
+Deliverables:
+- tokenizer and model configuration;
+- tiny documented training corpus;
+- reproducible training command and UI flow;
+- training/validation curves;
+- checkpoint resume test;
+- model card explaining limitations.
+
+## First useful assistant: Forge-Assistant-001
+
+This is a separate track built from a verified small pretrained base. The exact base is selected only after checking license, revision, tokenizer/chat template, tool-use conventions, Windows backend compatibility and memory measurements.
+
+Deliverables:
+- curated instruction dataset;
+- LoRA/QLoRA fine-tune;
+- tool-use examples and broker integration;
+- held-out evaluations;
+- Hugging Face export;
+- GGUF/Ollama export only if architecture support is confirmed.
+
+## Release discipline
+
+A milestone is not complete because a screen exists or a training loop starts. It must have tests, clear failure handling, reproducible metadata and evidence that the resulting artifact works.
