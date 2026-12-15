@@ -12,7 +12,7 @@ from model_forge.models.token_stream import config_for_tokenizer
 class ArchitecturePage(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self._config = forge_001_config()
+        self._config = forge_001_config()\n        self._tokenizer_sha256: str | None = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(10)
@@ -80,7 +80,7 @@ class ArchitecturePage(QWidget):
             num_key_value_heads=self.kv_heads.value(),
             intermediate_size=self.intermediate.value(),
             max_position_embeddings=self.context.value(),
-            dtype=self.dtype.currentText(),
+            dtype=self.dtype.currentText(),\n            tokenizer_sha256=self._tokenizer_sha256,
         )
 
     def update_estimate(self) -> None:
@@ -112,7 +112,7 @@ class ArchitecturePage(QWidget):
         except (OSError, ValueError, KeyError) as exc:
             QMessageBox.warning(self, "Tokenizer not applied", str(exc))
             return
-        self.vocab.setValue(updated.vocab_size)
+        self._tokenizer_sha256 = updated.tokenizer_sha256\n        self.vocab.setValue(updated.vocab_size)
         QMessageBox.information(
             self, "Tokenizer applied",
             f"Architecture vocabulary synchronised to {updated.vocab_size:,} tokens."
