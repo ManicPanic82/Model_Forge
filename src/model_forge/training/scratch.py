@@ -177,7 +177,7 @@ def train_scratch_model(
         )
         saved_config = dict(checkpoint.get("config", {}))
         requested_config = asdict(config)
-        saved_max_steps = int(saved_config.pop("max_steps", -1))
+        saved_config.pop("max_steps", None)
         requested_config.pop("max_steps", None)
         if saved_config != requested_config:
             raise ValueError("Resume checkpoint training configuration does not match.")
@@ -202,7 +202,7 @@ def train_scratch_model(
                 if int(metric.get("step", 0)) <= start_step:
                     retained.append(json.dumps(metric, sort_keys=True))
             metrics_path.write_text(
-                "".join(line + "\\n" for line in retained), encoding="utf-8"
+                "".join(line + "\n" for line in retained), encoding="utf-8"
             )
 
     def save_checkpoint(step: int) -> None:
