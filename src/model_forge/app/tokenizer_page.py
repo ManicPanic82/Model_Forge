@@ -10,7 +10,8 @@ from PySide6.QtWidgets import (
 
 from model_forge.core.jobs import JobManager
 from model_forge.core.settings import SettingsStore
-from model_forge.models.tokenizer import train_bpe_tokenizer\nfrom model_forge.models.token_stream import prepare_token_stream
+from model_forge.models.tokenizer import train_bpe_tokenizer
+from model_forge.models.token_stream import prepare_token_stream
 
 
 class TokenizerPage(QWidget):
