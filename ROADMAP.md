@@ -86,7 +86,8 @@ This roadmap is the project delivery contract. A phase is complete only when its
 - [x] Add a CPU smoke-training and checkpoint-resume test suite.
 - [ ] Add a hardware-gated GPU integration test.
 - [x] Connect scratch training to Training Studio.
-- [ ] Connect live metrics and hardware telemetry to Live Timeline.
+- [x] Connect live training metrics and job events to Live Timeline.
+- [ ] Add hardware telemetry and richer optimisation-step profiling.
 
 **Acceptance:** deterministic smoke test overfits a tiny dataset; loss and checkpoints are recorded; interrupted training resumes; CPU test path works; GPU test is optional and hardware-gated.
 
