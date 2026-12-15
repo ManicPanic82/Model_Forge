@@ -58,6 +58,7 @@ def _execute_training(
         raise ValueError("Training sequence length exceeds the model context length.")
     tokens = load_token_stream(stream_path)
     validation_tokens = None
+    validation_metadata = None
     if validation_stream_path:
         validation_path = Path(validation_stream_path).expanduser().resolve()
         validation_metadata_path = validation_path.with_suffix(validation_path.suffix + ".json")
@@ -108,7 +109,21 @@ def _execute_training(
         gradient_accumulation_steps=accumulation,
         learning_rate=learning_rate,
     )
+    torch.manual_seed(training_config.seed)
+    if device.type == "cuda":
+        torch.cuda.manual_seed_all(training_config.seed)
     model = ForgeDecoderForCausalLM(config)
+    run_metadata = {
+        "training_token_stream": stream_path.name,
+        "training_dataset_sha256": metadata.get("dataset_sha256"),
+        "tokenizer_sha256": metadata.get("tokenizer_sha256"),
+        "validation_token_stream": (
+            Path(validation_stream_path).name if validation_stream_path else None
+        ),
+        "validation_dataset_sha256": (
+            validation_metadata.get("dataset_sha256") if validation_metadata else None
+        ),
+    }
 
     def on_progress(step: int, metrics: dict) -> None:
         update_interval = max(1, max_steps // 100)
@@ -124,6 +139,7 @@ def _execute_training(
         validation_tokens=validation_tokens, device=device,
         resume_from=resume_checkpoint or None,
         cancel_event=cancel_event, progress=on_progress,
+        run_metadata=run_metadata,
     )
     result["device"] = str(device)
     result["device_name"] = device_name
