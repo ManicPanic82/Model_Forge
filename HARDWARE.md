@@ -66,3 +66,10 @@ The user explicitly selects or accepts the proposed device. The app must not sil
 - **Unsupported:** preflight blocks the operation and explains why.
 
 A device can be supported for one backend and unsupported for another.
+
+
+## Updated Windows quantisation finding
+
+Current Hugging Face bitsandbytes documentation lists Windows x86-64 CUDA builds for CUDA 12.4-12.6 with sm60 and sm75 targets. NF4/FP4 and 8-bit optimiser/quantisation features list compute capability 6.0 or newer. This makes the GTX 1660 a plausible QLoRA device and excludes the GTX 980 from that supported path.
+
+This is a documented compatibility target, not proof that every package combination works. Model Forge must test the exact Python, PyTorch, CUDA and bitsandbytes versions in an isolated environment before marking the backend supported.
