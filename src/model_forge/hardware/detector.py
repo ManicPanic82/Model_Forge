@@ -109,11 +109,11 @@ def _read_ram() -> tuple[int | None, int | None]:
     return None, None
 
 
-def _probe_torch() -> tuple[str | None, str | None, bool | None, dict[int, str], str | None]:
+def _probe_torch() -> tuple[str | None, str | None, bool | None, str | None]:
     try:
         import torch
     except Exception as exc:  # Optional backend must never prevent app startup.
-        return None, None, None, {}, f"PyTorch is not available: {exc}"
+        return None, None, None, f"PyTorch is not available: {exc}"
 
     try:
         available = bool(torch.cuda.is_available())
@@ -123,7 +123,7 @@ def _probe_torch() -> tuple[str | None, str | None, bool | None, dict[int, str],
                 names[index] = torch.cuda.get_device_name(index)
         return torch.__version__, torch.version.cuda, available, names, None
     except Exception as exc:
-        return torch.__version__, torch.version.cuda, False, {}, f"PyTorch CUDA probe failed: {exc}"
+        return torch.__version__, torch.version.cuda, False, f"PyTorch CUDA probe failed: {exc}"
 
 
 def detect_hardware(
@@ -154,7 +154,7 @@ def detect_hardware(
     except (FileNotFoundError, OSError, subprocess.SubprocessError) as exc:
         notes.append(f"NVIDIA management utility unavailable: {exc}")
 
-    torch_version, torch_cuda, torch_available, torch_names, torch_note = _probe_torch()
+    torch_version, torch_cuda, torch_available, torch_note = _probe_torch()
     if torch_note:
         notes.append(torch_note)
 
