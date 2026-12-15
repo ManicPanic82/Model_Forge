@@ -54,3 +54,13 @@ def test_training_rejects_too_short_token_stream(tmp_path):
     config = ScratchTrainingConfig(max_steps=1, sequence_length=16)
     with pytest.raises(ValueError, match="enough tokens"):
         train_scratch_model(tiny_model(), torch.ones(8, dtype=torch.long), tmp_path, config)
+
+def test_training_refuses_to_overwrite_existing_run(tmp_path):
+    tokens = torch.randint(0, 512, (256,))
+    config = ScratchTrainingConfig(
+        max_steps=1, batch_size=2, sequence_length=8,
+        eval_interval=0, checkpoint_interval=1,
+    )
+    train_scratch_model(tiny_model(), tokens, tmp_path, config)
+    with pytest.raises(FileExistsError, match="Choose a new output folder"):
+        train_scratch_model(tiny_model(), tokens, tmp_path, config)
