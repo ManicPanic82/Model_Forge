@@ -150,13 +150,6 @@ def prepare_token_stream(
 
 def load_token_stream(token_stream: str | Path):
     """Open an int32 token stream as a disk-backed PyTorch tensor."""
-    try:
-        import torch
-    except ImportError as exc:
-        raise ImportError(
-            'Loading token streams requires the optional training extra: '
-            'python -m pip install -e ".[training]".'
-        ) from exc
     path = Path(token_stream).expanduser().resolve()
     metadata_path = path.with_suffix(path.suffix + ".json")
     if not path.is_file() or not metadata_path.is_file():
@@ -169,4 +162,11 @@ def load_token_stream(token_stream: str | Path):
         raise ValueError("Token stream metadata has an invalid token_count.")
     if path.stat().st_size != count * 4:
         raise ValueError("Token stream file size does not match its token_count.")
+    try:
+        import torch
+    except ImportError as exc:
+        raise ImportError(
+            'Loading token streams requires the optional training extra: '
+            'python -m pip install -e ".[training]".'
+        ) from exc
     return torch.from_file(str(path), shared=False, size=count, dtype=torch.int32)
