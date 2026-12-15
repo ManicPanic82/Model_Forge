@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime, timezone
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -51,6 +52,8 @@ def prepare_token_stream(
     appended, preserving message boundaries while keeping memory bounded.
     """
     import array
+    if array.array("i").itemsize != 4:
+        raise RuntimeError("This platform does not provide a 32-bit signed integer array type.")
 
     try:
         from tokenizers import Tokenizer
@@ -89,27 +92,27 @@ def prepare_token_stream(
     try:
         if progress is not None:
             progress(0, "Encoding training split to a disk-backed token stream")
-        with source.open("rb") as source_handle, temporary.open("wb") as output:
+        with source.open("rb") as source_handle:
             for chunk in iter(lambda: source_handle.read(1024 * 1024), b""):
                 source_hash.update(chunk)
-            with source.open("r", encoding="utf-8-sig") as input_handle:
-                tokens = array.array("i", [bos_id])
-                for index, text in enumerate(iter_training_text(source, cancel_event), 1):
-                    if cancel_event is not None and cancel_event.is_set():
-                        raise InterruptedError("Token stream preparation cancelled.")
-                    encoded = tokenizer.encode(text, add_special_tokens=False)
-                    if encoded.ids:
-                        tokens.extend(encoded.ids)
-                    tokens.append(eos_id)
-                    if len(tokens) >= 65536:
-                        output.write(tokens.tobytes())
-                        count += len(tokens)
-                        tokens = array.array("i")
-                    if progress is not None and index % 1000 == 0:
-                        progress(0, f"Encoded {index:,} text segments, {count + len(tokens):,} tokens")
-                if tokens:
+        with temporary.open("wb") as output:
+            tokens = array.array("i", [bos_id])
+            for index, text in enumerate(iter_training_text(source, cancel_event), 1):
+                if cancel_event is not None and cancel_event.is_set():
+                    raise InterruptedError("Token stream preparation cancelled.")
+                encoded = tokenizer.encode(text, add_special_tokens=False)
+                if encoded.ids:
+                    tokens.extend(encoded.ids)
+                tokens.append(eos_id)
+                if len(tokens) >= 65536:
                     output.write(tokens.tobytes())
                     count += len(tokens)
+                    tokens = array.array("i")
+                if progress is not None and index % 1000 == 0:
+                    progress(0, f"Encoded {index:,} text segments, {count + len(tokens):,} tokens")
+            if tokens:
+                output.write(tokens.tobytes())
+                count += len(tokens)
             output.flush()
         if count < 2:
             raise ValueError("Training split produced fewer than two tokens.")
@@ -123,9 +126,7 @@ def prepare_token_stream(
             "tokenizer_sha256": manifest["tokenizer_sha256"],
             "dataset_sha256": source_hash.hexdigest(),
             "source_dataset": str(source),
-            "created_at": __import__("datetime").datetime.now(
-                __import__("datetime").timezone.utc
-            ).isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
         }
         metadata_path = destination.with_suffix(destination.suffix + ".json")
         metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
@@ -141,3 +142,27 @@ def prepare_token_stream(
         temporary.unlink(missing_ok=True)
         destination.unlink(missing_ok=True)
         raise
+
+
+def load_token_stream(token_stream: str | Path):
+    """Open an int32 token stream as a disk-backed PyTorch tensor."""
+    try:
+        import torch
+    except ImportError as exc:
+        raise ImportError(
+            'Loading token streams requires the optional training extra: '
+            'python -m pip install -e ".[training]".'
+        ) from exc
+    path = Path(token_stream).expanduser().resolve()
+    metadata_path = path.with_suffix(path.suffix + ".json")
+    if not path.is_file() or not metadata_path.is_file():
+        raise FileNotFoundError("Token stream or its metadata sidecar is missing.")
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if metadata.get("token_dtype") != "int32":
+        raise ValueError("Unsupported token stream dtype; expected int32.")
+    count = metadata.get("token_count")
+    if not isinstance(count, int) or count < 2:
+        raise ValueError("Token stream metadata has an invalid token_count.")
+    if path.stat().st_size != count * 4:
+        raise ValueError("Token stream file size does not match its token_count.")
+    return torch.from_file(str(path), shared=False, size=count, dtype=torch.int32)
