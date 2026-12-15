@@ -19,7 +19,7 @@ This roadmap is the project delivery contract. A phase is complete only when its
 ## Phase 1: Application foundation
 
 - Establish package layout, configuration, logging and typed domain models.
-- Build a PySide6 desktop shell with navigation and a simple guided workflow.
+- [x] Build the initial PySide6 desktop shell with workflow navigation.\n- [ ] Refine the guided workflow and visual design.
 - Add SQLite metadata storage and migrations.
 - Add background job infrastructure with cancellation and structured events.
 - Add settings for model, dataset, cache, output and temporary directories.
@@ -27,7 +27,7 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 **Acceptance:** app launches on the target Windows environment; UI remains responsive during a simulated job; settings persist; logs identify failures clearly; unit tests pass.
 
-## Phase 2: Hardware and runtime detection
+## Phase 2: Hardware and runtime detection\n\n**Progress:** initial dependency-light discovery and a background diagnostics view are implemented. Full backend capability probes and resource estimates remain open.
 
 - Detect CPU, RAM, GPU devices, VRAM and driver/runtime information.
 - Detect PyTorch CUDA availability and per-device compute capability.
