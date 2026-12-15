@@ -83,7 +83,7 @@ def _iter_records(path: Path) -> Iterator[dict[str, Any]]:
         except ImportError as exc:
             raise DatasetImportError(
                 "Parquet import requires the optional 'datasets' extra. Install it with "
-                "'python -m pip install -e ".[datasets]"."
+                "Install with 'python -m pip install -e .[datasets]'."
             ) from exc
         dataset = load_dataset("parquet", data_files=str(path), split="train")
         for item in dataset:
