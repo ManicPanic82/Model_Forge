@@ -1,0 +1,251 @@
+"""Training Studio for reproducible Forge scratch-training runs."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from PySide6.QtWidgets import (
+    QFileDialog, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel,
+    QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget,
+)
+
+from model_forge.core.jobs import JobManager
+
+
+def _execute_training(
+    config_path: str,
+    token_stream_path: str,
+    output_dir: str,
+    max_steps: int,
+    batch_size: int,
+    sequence_length: int,
+    accumulation: int,
+    learning_rate: float,
+    device_choice: str,
+    cancel_event,
+    report,
+):
+    """Worker-thread entry point; imports the optional training stack lazily."""
+    import json
+    import torch
+
+    from model_forge.models.config import ModelConfig
+    from model_forge.models.decoder import ForgeDecoderForCausalLM
+    from model_forge.models.token_stream import load_token_stream
+    from model_forge.training.scratch import ScratchTrainingConfig, train_scratch_model
+
+    config = ModelConfig.load(config_path)
+    stream_path = Path(token_stream_path).expanduser().resolve()
+    metadata_path = stream_path.with_suffix(stream_path.suffix + ".json")
+    if not metadata_path.is_file():
+        raise FileNotFoundError(f"Token stream metadata is missing: {metadata_path}")
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if metadata.get("vocab_size") != config.vocab_size:
+        raise ValueError(
+            f"Token stream vocabulary ({metadata.get('vocab_size')}) does not match "
+            f"model vocabulary ({config.vocab_size}). Apply the tokenizer manifest in "
+            "Architecture Studio and save the configuration again."
+        )
+    if sequence_length > config.max_position_embeddings:
+        raise ValueError("Training sequence length exceeds the model context length.")
+    tokens = load_token_stream(stream_path)
+    if tokens.numel() and (int(tokens.min()) < 0 or int(tokens.max()) >= config.vocab_size):
+        raise ValueError("Token stream contains IDs outside the model vocabulary.")
+
+    if device_choice == "CUDA":
+        if not torch.cuda.is_available():
+            raise RuntimeError("CUDA was selected, but PyTorch cannot access a CUDA device.")
+        device = torch.device("cuda:0")
+    elif device_choice == "Auto":
+        device = torch.device("cuda:0" if torch.cuda.is_available() else "cpu")
+    else:
+        device = torch.device("cpu")
+
+    training_config = ScratchTrainingConfig(
+        max_steps=max_steps,
+        batch_size=batch_size,
+        sequence_length=sequence_length,
+        gradient_accumulation_steps=accumulation,
+        learning_rate=learning_rate,
+    )
+    model = ForgeDecoderForCausalLM(config)
+
+    def on_progress(step: int, metrics: dict) -> None:
+        percent = int(step * 100 / max_steps)
+        report(percent, f"Step {step:,}/{max_steps:,} | loss {metrics['train_loss']:.4f}")
+
+    result = train_scratch_model(
+        model, tokens, output_dir, training_config, device=device,
+        cancel_event=cancel_event, progress=on_progress,
+    )
+    result["device"] = str(device)
+    return result
+
+
+class TrainingPage(QWidget):
+    """A small guided UI for launching and cancelling scratch-training jobs."""
+
+    def __init__(self, jobs: JobManager) -> None:
+        super().__init__()
+        self._jobs = jobs
+        self._job_id: str | None = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setSpacing(10)
+
+        heading = QLabel("Training Studio")
+        heading.setStyleSheet("font-size: 22px; font-weight: 600;")
+        intro = QLabel(
+            "Train the Forge decoder from a prepared token stream. Training runs in a "
+            "background job and records metrics and resumable checkpoints."
+        )
+        intro.setWordWrap(True)
+        form = QFormLayout()
+
+        self.config_path = QLineEditPath("No model config selected")
+        self.token_path = QLineEditPath("No token stream selected")
+        self.output_path = QLineEditPath(str(Path.home() / "ModelForgeRuns" / "Forge-001"))
+        form.addRow("Architecture config", self._browse_row(self.config_path, "config"))
+        form.addRow("Packed token stream", self._browse_row(self.token_path, "tokens"))
+        form.addRow("Run output folder", self._browse_row(self.output_path, "output"))
+
+        self.steps = QSpinBox()
+        self.steps.setRange(1, 1_000_000)
+        self.steps.setValue(100)
+        self.batch = QSpinBox()
+        self.batch.setRange(1, 256)
+        self.batch.setValue(2)
+        self.sequence = QSpinBox()
+        self.sequence.setRange(2, 8192)
+        self.sequence.setValue(128)
+        self.accumulation = QSpinBox()
+        self.accumulation.setRange(1, 128)
+        self.accumulation.setValue(1)
+        self.learning_rate = QDoubleSpinBox()
+        self.learning_rate.setDecimals(6)
+        self.learning_rate.setRange(0.000001, 1.0)
+        self.learning_rate.setSingleStep(0.0001)
+        self.learning_rate.setValue(0.0003)
+        self.device = QComboBox()
+        self.device.addItems(["Auto", "CUDA", "CPU"])
+        for label, control in [
+            ("Training steps", self.steps), ("Batch size", self.batch),
+            ("Sequence length", self.sequence),
+            ("Gradient accumulation", self.accumulation),
+            ("Learning rate", self.learning_rate), ("Device", self.device),
+        ]:
+            form.addRow(label, control)
+
+        actions = QHBoxLayout()
+        self.start_button = QPushButton("Start training")
+        self.start_button.clicked.connect(self.start_training)
+        self.cancel_button = QPushButton("Cancel run")
+        self.cancel_button.setEnabled(False)
+        self.cancel_button.clicked.connect(self.cancel_training)
+        actions.addWidget(self.start_button)
+        actions.addWidget(self.cancel_button)
+
+        self.report = QPlainTextEdit()
+        self.report.setReadOnly(True)
+        self.report.setPlaceholderText("Training events, loss and checkpoint details will appear here.")
+        layout.addWidget(heading)
+        layout.addWidget(intro)
+        layout.addLayout(form)
+        layout.addLayout(actions)
+        layout.addWidget(self.report, 1)
+
+        self._jobs.job_progress.connect(self._on_progress)
+        self._jobs.job_succeeded.connect(self._on_success)
+        self._jobs.job_failed.connect(self._on_failure)
+        self._jobs.job_cancelled.connect(self._on_cancelled)
+
+    @staticmethod
+    def _browse_row(field, kind: str) -> QWidget:
+        from PySide6.QtWidgets import QWidget, QHBoxLayout, QPushButton
+        row = QWidget()
+        layout = QHBoxLayout(row)
+        layout.setContentsMargins(0, 0, 0, 0)
+        button = QPushButton("Browse")
+        button.clicked.connect(lambda: TrainingPage._browse(field, kind))
+        layout.addWidget(field, 1)
+        layout.addWidget(button)
+        return row
+
+    @staticmethod
+    def _browse(field, kind: str) -> None:
+        if kind == "config":
+            path, _ = QFileDialog.getOpenFileName(None, "Choose model config", "", "JSON (*.json)")
+        elif kind == "tokens":
+            path, _ = QFileDialog.getOpenFileName(None, "Choose packed token stream", "", "Token stream (*.bin)")
+        else:
+            path = QFileDialog.getExistingDirectory(None, "Choose run output folder", field.text())
+        if path:
+            field.setText(path)
+
+    def start_training(self) -> None:
+        config_path = self.config_path.text()
+        token_path = self.token_path.text()
+        output_path = self.output_path.text()
+        if config_path.startswith("No ") or token_path.startswith("No "):
+            QMessageBox.information(
+                self, "Training inputs required",
+                "Choose a saved architecture config and a prepared .bin token stream first.",
+            )
+            return
+        args = (
+            config_path, token_path, output_path, self.steps.value(), self.batch.value(),
+            self.sequence.value(), self.accumulation.value(), self.learning_rate.value(),
+            self.device.currentText(),
+        )
+        self.report.setPlainText("Preparing scratch-training job...")
+        self._job_id = self._jobs.submit(
+            f"Scratch training: {Path(output_path).name}",
+            lambda cancel, report: _execute_training(*args, cancel, report),
+        )
+        self.start_button.setEnabled(False)
+        self.cancel_button.setEnabled(True)
+
+    def cancel_training(self) -> None:
+        if self._job_id and self._jobs.cancel(self._job_id):
+            self.report.appendPlainText("Cancellation requested. Finishing the current training step...")
+
+    def _on_progress(self, job_id: str, percent: int, message: str) -> None:
+        if job_id == self._job_id:
+            self.report.appendPlainText(message)
+
+    def _finish_ui(self) -> None:
+        self._job_id = None
+        self.start_button.setEnabled(True)
+        self.cancel_button.setEnabled(False)
+
+    def _on_success(self, job_id: str, result: object) -> None:
+        if job_id != self._job_id or not isinstance(result, dict):
+            return
+        self.report.appendPlainText(
+            f"\nTraining {result['status']} on {result.get('device', 'unknown device')}."
+            f"\nFinal step: {result['step']:,}"
+            f"\nLatest loss: {result['train_loss']:.4f}"
+            f"\nCheckpoint: {result['checkpoint']}"
+            f"\nMetrics: {result['metrics']}"
+        )
+        self._finish_ui()
+
+    def _on_failure(self, job_id: str, details: str) -> None:
+        if job_id == self._job_id:
+            self.report.appendPlainText(f"\nTraining failed:\n{details}")
+            self._finish_ui()
+
+    def _on_cancelled(self, job_id: str) -> None:
+        if job_id == self._job_id:
+            self.report.appendPlainText("\nTraining cancelled. The latest completed step was checkpointed.")
+            self._finish_ui()
+
+
+class QLineEditPath(QLabel):
+    """Selectable path display kept deliberately lightweight for the first workflow slice."""
+
+    def text(self) -> str:
+        return self._text
+
+    def setText(self, value: str) -> None:
+        self._text = value
+        super().setText(value)
