@@ -9,7 +9,8 @@ from model_forge import __version__
 from model_forge.app.architecture_page import ArchitecturePage
 from model_forge.app.dataset_page import DatasetPage
 from model_forge.app.hardware_page import HardwarePage
-from model_forge.app.jobs_page import JobsPage\nfrom model_forge.app.live_timeline_page import LiveTimelinePage
+from model_forge.app.jobs_page import JobsPage
+from model_forge.app.live_timeline_page import LiveTimelinePage
 from model_forge.app.settings_page import SettingsPage
 from model_forge.app.tokenizer_page import TokenizerPage
 from model_forge.app.training_page import TrainingPage
