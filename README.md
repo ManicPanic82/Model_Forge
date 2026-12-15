@@ -67,7 +67,7 @@ The optional training, dataset and tokenizer dependencies are deliberately not i
 
 ## Project status
 
-**Phase 5: Scratch Training Engine in progress.** The PyTorch decoder, deterministic training loop, gradient accumulation, clipping, validation loss, metrics, cancellation and safe atomic checkpoints are implemented. Architecture Studio can sync tokenizer vocabulary; Tokenizer Studio can create disk-backed packed token streams; Training Studio can launch runs and resume checkpoints. Live Timeline now plots real training/validation loss and records job events. Mixed precision, activation checkpointing and GPU integration validation remain open.
+**Phase 5: Scratch Training Engine in progress.** The PyTorch decoder, deterministic training loop, gradient accumulation, clipping, validation loss, metrics, cancellation and safe atomic checkpoints are implemented. Architecture Studio can sync tokenizer vocabulary and persist the tokenizer SHA-256; packed token streams retain the same fingerprint, and Training Studio refuses mismatched tokenizer/model pairs. Tokenizer Studio creates disk-backed token streams; Training Studio launches runs with optional validation data and checkpoint resume. Live Timeline plots actual training/validation loss and records job events. Mixed precision, activation checkpointing and GPU integration validation remain open.
 
 ## Guiding rule
 
