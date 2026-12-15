@@ -67,7 +67,7 @@ The optional training and dataset dependencies are deliberately not installed by
 
 ## Project status
 
-**Stage 0: research and architecture.** No application implementation has started. The next milestone is the verified foundation and a minimal runnable desktop shell, not an immediate attempt to train a production assistant.
+**Phase 1: application foundation in progress.** The first PySide6 shell, workflow navigation, background hardware diagnostics, packaging metadata and Windows CI are committed. Training, dataset ingestion and model execution are not implemented yet.
 
 ## Guiding rule
 
