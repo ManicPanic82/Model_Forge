@@ -136,13 +136,19 @@ def train_scratch_model(
     target_device = torch.device(device)
     if target_device.type == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("CUDA was requested but is not available.")
-    if train_tokens.ndim != 1 or train_tokens.numel() < config.sequence_length + 1:
-        raise ValueError("Training tokens must be a 1-D tensor with enough tokens for one batch.")
+    integer_types = (torch.uint8, torch.int8, torch.int16, torch.int32, torch.int64)
+    if (
+        train_tokens.ndim != 1
+        or train_tokens.dtype not in integer_types
+        or train_tokens.numel() < config.sequence_length + 1
+    ):
+        raise ValueError("Training tokens must be a 1-D integer tensor with enough tokens for one batch.")
     if validation_tokens is not None and (
         validation_tokens.ndim != 1
+        or validation_tokens.dtype not in integer_types
         or validation_tokens.numel() < config.sequence_length + 1
     ):
-        raise ValueError("Validation tokens must be 1-D and long enough for evaluation.")
+        raise ValueError("Validation tokens must be a 1-D integer tensor long enough for evaluation.")
     if target_device.type == "cpu" and any(
         parameter.dtype in (torch.float16, torch.bfloat16) for parameter in model.parameters()
     ):
@@ -169,8 +175,14 @@ def train_scratch_model(
         checkpoint = torch.load(
             Path(resume_from), map_location=target_device, weights_only=False
         )
-        if checkpoint.get("config") != asdict(config):
+        saved_config = dict(checkpoint.get("config", {}))
+        requested_config = asdict(config)
+        saved_max_steps = int(saved_config.pop("max_steps", -1))
+        requested_config.pop("max_steps", None)
+        if saved_config != requested_config:
             raise ValueError("Resume checkpoint training configuration does not match.")
+        if config.max_steps < int(checkpoint["step"]):
+            raise ValueError("max_steps cannot be lower than the checkpoint step.")
         model.load_state_dict(checkpoint["model"])
         optimiser.load_state_dict(checkpoint["optimiser"])
         start_step = int(checkpoint["step"])
@@ -179,6 +191,19 @@ def train_scratch_model(
         if target_device.type == "cuda" and checkpoint.get("cuda_rng_state") is not None:
             torch.cuda.set_rng_state_all(checkpoint["cuda_rng_state"])
         history = list(checkpoint.get("history", []))
+        # Discard metric rows from work performed after this checkpoint.
+        if metrics_path.is_file():
+            retained = []
+            for line in metrics_path.read_text(encoding="utf-8").splitlines():
+                try:
+                    metric = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if int(metric.get("step", 0)) <= start_step:
+                    retained.append(json.dumps(metric, sort_keys=True))
+            metrics_path.write_text(
+                "".join(line + "\\n" for line in retained), encoding="utf-8"
+            )
 
     def save_checkpoint(step: int) -> None:
         state = {
@@ -197,6 +222,7 @@ def train_scratch_model(
     model.train()
     cancelled = False
     last_loss = float("nan")
+    last_completed_step = start_step
     for step in range(start_step + 1, config.max_steps + 1):
         if cancel_event is not None and cancel_event.is_set():
             cancelled = True
@@ -214,6 +240,7 @@ def train_scratch_model(
             accumulated_loss += float(result.loss.detach().cpu())
         nn.utils.clip_grad_norm_(model.parameters(), config.max_grad_norm)
         optimiser.step()
+        last_completed_step = step
         last_loss = accumulated_loss / config.gradient_accumulation_steps
         metrics: dict[str, float | int] = {"step": step, "train_loss": last_loss}
         if validation_tokens is not None and config.eval_interval and (
@@ -230,11 +257,10 @@ def train_scratch_model(
         if config.checkpoint_interval and step % config.checkpoint_interval == 0:
             save_checkpoint(step)
 
-    final_step = min(config.max_steps, start_step + len(history))
-    save_checkpoint(final_step)
+    save_checkpoint(last_completed_step)
     return {
         "status": "cancelled" if cancelled else "completed",
-        "step": final_step,
+        "step": last_completed_step,
         "train_loss": last_loss,
         "checkpoint": checkpoint_path,
         "metrics": metrics_path,
