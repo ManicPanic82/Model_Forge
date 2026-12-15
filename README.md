@@ -36,7 +36,7 @@ The first supported development environment is Windows 10/11 with NVIDIA CUDA. T
 
 **Choose a model path → prepare data → configure training → run and observe → evaluate → register → export → validate in the target runtime.**
 
-The interface will expose this as a straightforward guided workflow, while retaining advanced controls for users who want them. Architecture Studio now provides the first validated Forge-001 configuration and memory estimate.
+The interface will expose this as a straightforward guided workflow, while retaining advanced controls for users who want them. Architecture Studio provides a validated Forge-001 configuration; the first PyTorch decoder implementation is available through the optional training extra.
 
 ## Documentation
 
@@ -57,17 +57,17 @@ Create a Python 3.12 virtual environment, then install only the desktop applicat
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.\\.venv\\Scripts\\Activate.ps1
 python -m pip install --upgrade pip
 python -m pip install -e ".[dev]"
 python -m model_forge
 ```
 
-The optional training, dataset and tokenizer dependencies are deliberately not installed by the desktop quick start. Install only the extras needed for a workflow, for example `python -m pip install -e ".[datasets,tokenizer]"` for dataset and tokenizer preparation.
+The optional training, dataset and tokenizer dependencies are deliberately not installed by the desktop quick start. Install only the extras needed for a workflow, for example `python -m pip install -e ".[training,tokenizer]"` for scratch model and tokenizer work.
 
 ## Project status
 
-**Phase 3: Dataset Studio in progress.** The PySide6 shell, hardware diagnostics, persistent settings, cancellable background jobs, local/Hub imports, canonical conversation normalisation, exact deduplication and deterministic dataset splitting are implemented. Model architecture and training engines remain in development.
+**Phase 5: Scratch Training Engine in progress.** The application shell, hardware diagnostics, dataset preparation, validated architecture configuration and optional tokenizer training are implemented. The first PyTorch decoder now provides RMSNorm, RoPE, GQA causal attention, SwiGLU and next-token loss. Training orchestration and checkpointing are the next milestone.
 
 ## Guiding rule
 
