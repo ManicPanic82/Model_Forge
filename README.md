@@ -67,7 +67,7 @@ The optional training and dataset dependencies are deliberately not installed by
 
 ## Project status
 
-**Phase 1: application foundation in progress.** The PySide6 shell, hardware diagnostics, persistent storage settings, cancellable background jobs, local dataset inspection/import and Windows CI are implemented. Training, model execution and Hugging Face Hub ingestion remain in development.
+**Phase 3: Dataset Studio in progress.** The PySide6 shell, hardware diagnostics, persistent settings, cancellable background jobs, local/Hub imports, canonical conversation normalisation, exact deduplication and deterministic dataset splitting are implemented. Model architecture and training engines remain in development.
 
 ## Guiding rule
 

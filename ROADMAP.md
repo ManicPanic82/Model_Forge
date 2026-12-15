@@ -42,15 +42,19 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 3: Dataset Studio
 
-**Progress:** local file inspection/import and streaming Hugging Face Hub ingestion are implemented. Schema normalisation, deduplication, quality filtering and split tooling remain open.
+**Progress:** local file inspection/import, streaming Hub ingestion, canonical conversation normalisation, exact deduplication and deterministic train/validation/test splitting are implemented. Semantic near-duplicate detection, quality scoring and configurable filtering remain open.
 
 - [x] Import Hugging Face datasets by repository, configuration and split using streaming.
 - [x] Import local JSONL, JSON, CSV and TXT files into a canonical JSONL copy.
 - [x] Support Parquet through the optional Datasets dependency.
 - [x] Record source path, format, import timestamp, row count and SHA-256 provenance manifest.
-- Preview samples and identify schemas.
-- Normalise text and conversational records into a canonical internal format.
-- Add deduplication, quality checks, filtering and train/validation/test splitting.
+- [x] Preview samples and identify schemas.
+- [x] Normalise common text, instruction/response and conversational records into canonical messages.
+- [x] Preserve tool-call messages and tool responses during normalisation.
+- [x] Remove exact canonical duplicates before splitting.
+- [x] Create deterministic train/validation/test splits with seed and per-split hashes.
+- [x] Report malformed or unsupported rows in a separate invalid-record file.
+- [ ] Add semantic near-duplicate detection, quality scoring and configurable filtering.
 - Record source, license metadata, transformations and content hashes.
 
 **Acceptance:** imported data can be inspected, transformed, split and reopened reproducibly; invalid rows are reported; original source data is not silently overwritten.

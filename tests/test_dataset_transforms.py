@@ -1,0 +1,44 @@
+import json
+import pytest
+from model_forge.datasets.importer import DatasetImportError
+from model_forge.datasets.transforms import normalise_record, prepare_dataset
+
+def test_normalise_instruction_and_metadata():
+    result = normalise_record({"instruction":"Add","input":"2+2","output":"4","source":"unit"})
+    assert result["messages"] == [{"role":"user","content":"Add\n\n2+2"},{"role":"assistant","content":"4"}]
+    assert result["metadata"] == {"source":"unit"}
+
+def test_preserve_tool_call_messages():
+    calls = [{"id":"call_1","type":"function","function":{"name":"weather","arguments":"{}"}}]
+    result = normalise_record({"messages":[{"role":"user","content":"Weather?"},
+        {"role":"assistant","content":None,"tool_calls":calls},
+        {"role":"tool","tool_call_id":"call_1","content":"Sunny"},
+        {"role":"assistant","content":"It is sunny."}]})
+    assert result["messages"][1]["tool_calls"] == calls
+
+def test_deduplicate_and_split_reproducibly(tmp_path):
+    source = tmp_path / "source.jsonl"
+    rows = [{"instruction":f"Question {i}","output":f"Answer {i}"} for i in range(100)]
+    rows.append(rows[0])
+    source.write_text("\n".join(json.dumps(row) for row in rows)+"\n", encoding="utf-8")
+    first = prepare_dataset(source, tmp_path / "prepared", seed=77)
+    second = prepare_dataset(source, tmp_path / "prepared", seed=77)
+    assert first["duplicates_removed"] == 1
+    assert sum(first["counts"][key] for key in ("train","validation","test")) == 100
+    assert first["counts"] == second["counts"]
+    for split in ("train","validation","test"):
+        assert first["split_paths"][split].read_bytes() == second["split_paths"][split].read_bytes()
+
+def test_invalid_rows_are_reported(tmp_path):
+    source = tmp_path / "source.jsonl"
+    source.write_text(json.dumps({"text":"hello"})+"\n"+json.dumps({"bad":"shape"})+"\n", encoding="utf-8")
+    result = prepare_dataset(source, tmp_path / "prepared")
+    assert result["counts"]["invalid"] == 1
+    invalid = json.loads((result["output_dir"] / "invalid.jsonl").read_text(encoding="utf-8"))
+    assert "unrecognised record" in invalid["error"]
+
+def test_bad_ratios_rejected(tmp_path):
+    source = tmp_path / "source.jsonl"
+    source.write_text(json.dumps({"text":"hello"})+"\n", encoding="utf-8")
+    with pytest.raises(DatasetImportError, match="sum to 1"):
+        prepare_dataset(source, tmp_path / "prepared", 0.8, 0.3, -0.1)

@@ -26,6 +26,8 @@ def import_hub_dataset(
         raise DatasetImportError("Enter a Hugging Face dataset ID in owner/dataset form.")
     if not split.strip():
         raise DatasetImportError("A dataset split is required.")
+    if max_records < 0:
+        raise DatasetImportError("Maximum records cannot be negative; use 0 for all records.")
     try:
         from datasets import load_dataset
     except ImportError as exc:

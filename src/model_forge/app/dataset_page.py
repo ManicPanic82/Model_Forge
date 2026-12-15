@@ -14,6 +14,7 @@ from model_forge.core.jobs import JobManager
 from model_forge.core.settings import SettingsStore
 from model_forge.datasets.hub import import_hub_dataset
 from model_forge.datasets.importer import DatasetImportError, import_dataset, inspect_dataset
+from model_forge.datasets.transforms import prepare_dataset
 
 
 class DatasetPage(QWidget):
@@ -48,9 +49,12 @@ class DatasetPage(QWidget):
         inspect.clicked.connect(self.inspect)
         import_button = QPushButton("Import local copy")
         import_button.clicked.connect(self.start_local_import)
+        prepare_button = QPushButton("Prepare training splits")
+        prepare_button.clicked.connect(self.start_prepare)
         local_actions = QHBoxLayout()
         local_actions.addWidget(inspect)
         local_actions.addWidget(import_button)
+        local_actions.addWidget(prepare_button)
 
         hub_form = QFormLayout()
         self.hub_id = QLineEdit()
@@ -116,6 +120,18 @@ class DatasetPage(QWidget):
             lambda cancel, report: import_dataset(source, output_root, cancel, report),
         )
 
+    def start_prepare(self) -> None:
+        source = self.path_edit.text().strip()
+        if not source:
+            QMessageBox.information(self, "Choose a dataset", "Select an imported JSONL dataset first.")
+            return
+        output_root = self._settings.load_paths().dataset_cache / "prepared"
+        self.preview.setPlainText("Dataset preparation queued: normalising, deduplicating and splitting.")
+        self._jobs.submit(
+            f"Prepare dataset: {Path(source).name}",
+            lambda cancel, report: prepare_dataset(source, output_root, cancel_event=cancel, progress=report),
+        )
+
     def start_hub_import(self) -> None:
         dataset_id = self.hub_id.text().strip()
         if not dataset_id:
@@ -134,6 +150,15 @@ class DatasetPage(QWidget):
         )
 
     def _on_success(self, job_id: str, result: object) -> None:
+        if isinstance(result, dict) and "split_paths" in result:
+            counts = result["counts"]
+            self.preview.setPlainText(
+                "Preparation complete\nDataset: " + str(result["dataset_id"]) + "\n"
+                + "Train: " + str(counts["train"]) + " | Validation: " + str(counts["validation"]) + " | Test: " + str(counts["test"]) + "\n"
+                + "Duplicates removed: " + str(result["duplicates_removed"]) + "\nInvalid: " + str(counts["invalid"]) + "\n"
+                + "Manifest: " + str(result["manifest_path"])
+            )
+        elif hasattr(result, "manifest_path"):
         if hasattr(result, "manifest_path"):
             self.preview.setPlainText(
                 f"Import complete\nDataset: {result.dataset_id}\nRows: {result.rows_written:,}\n"
