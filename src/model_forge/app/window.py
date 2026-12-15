@@ -11,7 +11,8 @@ from model_forge.app.dataset_page import DatasetPage
 from model_forge.app.hardware_page import HardwarePage
 from model_forge.app.jobs_page import JobsPage
 from model_forge.app.settings_page import SettingsPage
-from model_forge.app.tokenizer_page import TokenizerPage\nfrom model_forge.app.training_page import TrainingPage
+from model_forge.app.tokenizer_page import TokenizerPage
+from model_forge.app.training_page import TrainingPage
 from model_forge.core.jobs import JobManager
 
 
