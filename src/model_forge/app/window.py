@@ -5,7 +5,8 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
-from model_forge import __version__\nfrom model_forge.app.hardware_page import HardwarePage
+from model_forge import __version__
+from model_forge.app.hardware_page import HardwarePage
 
 
 class MainWindow(QMainWindow):
@@ -19,7 +20,8 @@ class MainWindow(QMainWindow):
 
         tabs = QTabWidget()
         tabs.setDocumentMode(True)
-        tabs.addTab(self._dashboard_page(), "Dashboard")\n        tabs.addTab(HardwarePage(), "Hardware")
+        tabs.addTab(self._dashboard_page(), "Dashboard")
+        tabs.addTab(HardwarePage(), "Hardware")
         tabs.addTab(self._placeholder_page(
             "Model Studio",
             "Create a model from scratch or select a pretrained base.",
