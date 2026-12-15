@@ -1,0 +1,31 @@
+from PySide6.QtWidgets import QTabWidget
+
+from model_forge.app.window import MainWindow
+
+
+def test_main_window_has_expected_workflow_tabs(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+
+    tabs = window.findChild(QTabWidget)
+    assert tabs is not None
+
+    labels = [tabs.tabText(index) for index in range(tabs.count())]
+    assert labels == [
+        "Dashboard",
+        "Model Studio",
+        "Dataset Studio",
+        "Training Studio",
+        "Live Timeline",
+        "Evaluation",
+        "Registry",
+        "Export",
+    ]
+
+
+def test_main_window_has_product_title(qtbot):
+    window = MainWindow()
+    qtbot.addWidget(window)
+
+    assert window.windowTitle() == "Model Forge"
+    assert window.minimumWidth() >= 900
