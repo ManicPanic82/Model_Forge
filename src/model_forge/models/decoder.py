@@ -16,7 +16,7 @@ try:
 except ImportError as exc:  # pragma: no cover - depends on optional installation
     raise ImportError(
         "The Forge decoder requires PyTorch. Install Model Forge with the "
-        "'training' extra: python -m pip install -e ".[training]"."
+        'training extra: python -m pip install -e ".[training]".'
     ) from exc
 
 from model_forge.models.config import ModelConfig
