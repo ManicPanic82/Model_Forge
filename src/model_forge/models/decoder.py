@@ -188,6 +188,8 @@ class ForgeDecoderForCausalLM(nn.Module):
             raise ValueError("input_ids contains a token outside the configured vocabulary.")
         if labels is not None and labels.shape != input_ids.shape:
             raise ValueError("labels must have the same [batch, sequence] shape as input_ids.")
+        if labels is not None and input_ids.shape[1] < 2:
+            raise ValueError("At least two tokens are required to calculate next-token loss.")
 
         hidden = self.embed_tokens(input_ids)
         for layer in self.layers:
@@ -199,9 +201,13 @@ class ForgeDecoderForCausalLM(nn.Module):
         ).float()
         loss = None
         if labels is not None:
+            # Shift labels one position left: each position predicts the next
+            # token, never the token whose embedding it has just consumed.
+            shifted_logits = logits[:, :-1, :].contiguous()
+            shifted_labels = labels[:, 1:].to(device=logits.device, dtype=torch.long).contiguous()
             loss = F.cross_entropy(
-                logits.reshape(-1, self.config.vocab_size),
-                labels.reshape(-1).to(device=logits.device, dtype=torch.long),
+                shifted_logits.reshape(-1, self.config.vocab_size),
+                shifted_labels.reshape(-1),
                 ignore_index=-100,
             )
         return CausalLMOutput(logits=logits, loss=loss)
