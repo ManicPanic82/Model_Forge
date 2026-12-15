@@ -114,12 +114,8 @@ def _execute_training(
         torch.cuda.manual_seed_all(training_config.seed)
     model = ForgeDecoderForCausalLM(config)
     run_metadata = {
-        "training_token_stream": stream_path.name,
         "training_dataset_sha256": metadata.get("dataset_sha256"),
         "tokenizer_sha256": metadata.get("tokenizer_sha256"),
-        "validation_token_stream": (
-            Path(validation_stream_path).name if validation_stream_path else None
-        ),
         "validation_dataset_sha256": (
             validation_metadata.get("dataset_sha256") if validation_metadata else None
         ),
