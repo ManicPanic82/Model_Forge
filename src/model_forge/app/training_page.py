@@ -41,6 +41,13 @@ def _execute_training(
     if not metadata_path.is_file():
         raise FileNotFoundError(f"Token stream metadata is missing: {metadata_path}")
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if not config.tokenizer_sha256:
+        raise ValueError(
+            "Model config is not bound to a tokenizer. Apply the tokenizer manifest in "
+            "Architecture Studio and save config.json."
+        )
+    if metadata.get("tokenizer_sha256") != config.tokenizer_sha256:
+        raise ValueError("Token stream tokenizer fingerprint does not match the model config.")
     if metadata.get("vocab_size") != config.vocab_size:
         raise ValueError(
             f"Token stream vocabulary ({metadata.get('vocab_size')}) does not match "
@@ -57,6 +64,8 @@ def _execute_training(
         if not validation_metadata_path.is_file():
             raise FileNotFoundError(f"Validation token metadata is missing: {validation_metadata_path}")
         validation_metadata = json.loads(validation_metadata_path.read_text(encoding="utf-8"))
+        if validation_metadata.get("tokenizer_sha256") != config.tokenizer_sha256:
+            raise ValueError("Validation token stream tokenizer fingerprint does not match the model config.")
         if validation_metadata.get("vocab_size") != config.vocab_size:
             raise ValueError("Validation token stream vocabulary does not match the model vocabulary.")
         validation_tokens = load_token_stream(validation_path)
