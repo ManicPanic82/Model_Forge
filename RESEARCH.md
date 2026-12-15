@@ -108,3 +108,63 @@ These must be closed with evidence before the related feature is declared suppor
 6. What is the best storage and process-isolation strategy for optional backends on Windows?
 
 No answer should be hard-coded from an old blog post or a model name alone.
+
+
+## 10. Verified small-model and Windows backend findings
+
+The following findings were checked against current upstream documentation on 15 December 2026.
+
+### Qwen3-0.6B-Instruct
+
+The official model card identifies the model as a 0.6B causal language model and describes instruction-following and agent/tool capabilities. It documents switching between thinking and non-thinking modes and points to Qwen-Agent for tool integration. The model repository reports Apache-2.0 licensing.
+
+This makes Qwen3-0.6B-Instruct the leading **first assistant benchmark candidate**, not an automatic final selection. Its actual tool-call reliability at this parameter scale must be measured locally. Its 28-layer configuration and 151,936-token vocabulary also mean memory estimates must account for more than the nominal parameter count.
+
+- Model: https://huggingface.co/Qwen/Qwen3-0.6B
+- Configuration: https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/config.json
+
+### SmolLM2-360M-Instruct
+
+The official model card describes a 360M instruction model and reports function-calling support for the 1.7B variant. Treat the 360M variant as a lightweight general instruction baseline, not the primary tool-calling candidate.
+
+- Model: https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct
+
+### bitsandbytes on Windows
+
+Current Hugging Face installation documentation lists Windows x86-64 CUDA builds for CUDA 11.8 and 12.4-12.6 with targets including sm60 and sm75. The documented NVIDIA minimum is compute capability 6.0 for NF4/FP4 and 8-bit optimizer/quantisation features. This includes the GTX 1660 (sm75) but excludes the GTX 980 (sm52).
+
+This is a promising route for QLoRA on the GTX 1660, subject to a clean-environment smoke test with the exact Python, PyTorch and CUDA combination. It is not a reason to install bitsandbytes into the existing workstation environment without testing.
+
+- https://huggingface.co/docs/bitsandbytes/installation
+
+### Unsloth
+
+The current Unsloth project advertises a native Windows desktop application and Windows support. Its Windows installation instructions differ from Linux/WSL and include additional dependency considerations. Model Forge will integrate with the user's existing Unsloth workflow and probe its capabilities rather than assume a particular core installation works on every GPU.
+
+- https://github.com/unslothai/unsloth
+- https://docs.unsloth.ai/
+
+### Tool-calling training
+
+TRL SFTTrainer documentation explicitly supports tool-calling datasets containing conversation messages, assistant tool calls, tool responses and a tools column with JSON schemas. This supports the proposed canonical dataset design. The model's actual performance remains an evaluation question.
+
+- https://huggingface.co/docs/trl/sft_trainer
+
+### Export
+
+Qwen's official llama.cpp guide documents conversion from Hugging Face model directories to GGUF. Ollama's import documentation describes GGUF model and adapter import, and stresses that an adapter must be paired with its original base model. Model Forge must still verify architecture support for the exact selected revision before claiming an export route.
+
+- https://qwen.readthedocs.io/
+- https://github.com/ggml-org/llama.cpp
+- https://docs.ollama.com/import
+
+## 11. Provisional model shortlist
+
+| Role | Candidate | Decision |
+|---|---|---|
+| First assistant candidate | Qwen3-0.6B-Instruct | Benchmark first; tool-use capability is documented, but local reliability is unproven |
+| Lightweight comparison | SmolLM2-360M-Instruct | Benchmark for speed and basic instruction following |
+| Larger comparison | Qwen3-1.7B-Instruct | Consider only after measuring 0.6B baseline and memory headroom |
+| Scratch demonstrator | Forge-001, ~10M parameters | Build natively; not a production assistant |
+
+The selected base must be pinned to an immutable Hub revision in each project. Benchmark both quality and memory; do not select by parameter count alone.
