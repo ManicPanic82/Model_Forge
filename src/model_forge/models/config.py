@@ -19,7 +19,7 @@ class ModelConfig:
     rope_theta: float = 10000.0
     rms_norm_eps: float = 1e-5
     tie_word_embeddings: bool = True
-    dtype: str = "float32"
+    dtype: str = "float32"\n    tokenizer_sha256: str | None = None
 
     @property
     def head_dim(self) -> int:
@@ -58,6 +58,11 @@ class ModelConfig:
             errors.append("RMSNorm epsilon must be positive.")
         if self.dtype not in {"float32", "float16", "bfloat16"}:
             errors.append("Dtype must be float32, float16 or bfloat16.")
+        if self.tokenizer_sha256 is not None and (
+            len(self.tokenizer_sha256) != 64
+            or any(character not in "0123456789abcdef" for character in self.tokenizer_sha256.lower())
+        ):
+            errors.append("Tokenizer SHA-256 must be a 64-character hexadecimal digest.")
         return errors
 
     def parameter_count(self) -> int:
