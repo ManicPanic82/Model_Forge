@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import os
 import random
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, is_dataclass
 from pathlib import Path
 from typing import Any, Callable
 
@@ -169,6 +169,11 @@ def train_scratch_model(
     if target_device.type == "cuda":
         torch.cuda.manual_seed_all(config.seed)
 
+    model_config = (
+        asdict(model.config)
+        if hasattr(model, "config") and is_dataclass(model.config)
+        else None
+    )
     start_step = 0
     history: list[dict[str, float | int]] = []
     if resume_from is not None:
@@ -183,13 +188,17 @@ def train_scratch_model(
             raise ValueError("Resume checkpoint training configuration does not match.")
         if config.max_steps < int(checkpoint["step"]):
             raise ValueError("max_steps cannot be lower than the checkpoint step.")
+        if checkpoint.get("model_config") != model_config:
+            raise ValueError("Resume checkpoint model architecture does not match.")
         model.load_state_dict(checkpoint["model"])
         optimiser.load_state_dict(checkpoint["optimiser"])
         start_step = int(checkpoint["step"])
         generator.set_state(checkpoint["batch_generator_state"].cpu())
         torch.set_rng_state(checkpoint["torch_rng_state"].cpu())
         if target_device.type == "cuda" and checkpoint.get("cuda_rng_state") is not None:
-            torch.cuda.set_rng_state_all(checkpoint["cuda_rng_state"])
+            torch.cuda.set_rng_state_all(
+                [state.cpu() for state in checkpoint["cuda_rng_state"]]
+            )
         history = list(checkpoint.get("history", []))
         # Discard metric rows from work performed after this checkpoint.
         if metrics_path.is_file():
@@ -210,6 +219,7 @@ def train_scratch_model(
             "schema_version": 1,
             "step": step,
             "config": asdict(config),
+            "model_config": model_config,
             "model": model.state_dict(),
             "optimiser": optimiser.state_dict(),
             "batch_generator_state": generator.get_state(),
