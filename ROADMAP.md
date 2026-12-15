@@ -55,17 +55,18 @@ This roadmap is the project delivery contract. A phase is complete only when its
 - [x] Create deterministic train/validation/test splits with seed and per-split hashes.
 - [x] Report malformed or unsupported rows in a separate invalid-record file.
 - [ ] Add semantic near-duplicate detection, quality scoring and configurable filtering.
-- Record source, license metadata, transformations and content hashes.
 
 **Acceptance:** imported data can be inspected, transformed, split and reopened reproducibly; invalid rows are reported; original source data is not silently overwritten.
 
 ## Phase 4: Architecture Studio and tokenizer pipeline
 
-**Progress:** validated decoder configuration, GQA/RoPE/RMSNorm/SwiGLU constraints, parameter counting, transparent static memory estimates, JSON config persistence and optional byte-level BPE tokenizer training are implemented. Model/tokenizer manifest integration and round-trip validation through Transformers remain open.
+**Progress:** validated decoder configuration, GQA/RoPE/RMSNorm/SwiGLU constraints, parameter counting, transparent static memory estimates, JSON config persistence and optional byte-level BPE tokenizer training are implemented. Model/tokenizer manifest integration and Transformers round-trip validation remain open.
 
 - [x] Define a constrained decoder-only Transformer configuration.
 - [x] Implement byte-level BPE tokenizer training and special-token management.
 - [x] Save tokenizer.json, Transformers-compatible tokenizer metadata and a SHA-256 manifest.
+- [ ] Connect tokenizer manifest to model configuration and synchronise actual vocabulary size.
+- [ ] Validate tokenizer round-trip through Transformers.
 - [x] Provide parameter-count, context-length and approximate memory estimates.
 - [x] Validate model configuration before allocating GPU memory.
 - [x] Save architecture configuration as JSON.
@@ -74,12 +75,16 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 5: Scratch Training Engine
 
-- Implement a small, readable PyTorch decoder-only model.
-- Start with a tiny parameter scale and a small demonstrator corpus.
-- Add causal next-token training, validation loss and checkpointing.
-- Add mixed precision only when supported and numerically safe.
-- Add gradient accumulation, clipping, optional activation checkpointing and resumable runs.
-- Preserve compatibility with the chosen Hugging Face model conventions where practical.
+**Progress:** first real PyTorch decoder implementation is present: RMSNorm, RoPE, grouped-query causal attention, SwiGLU, tied/untied output head and next-token loss. Training orchestration, deterministic data batching, validation, checkpoint/resume and UI integration remain open.
+
+- [x] Implement a small, readable PyTorch decoder-only model.
+- [x] Implement causal next-token forward and loss calculation.
+- [ ] Add deterministic training batches and gradient accumulation.
+- [ ] Add gradient clipping, validation loss and metric recording.
+- [ ] Add safe mixed precision and optional activation checkpointing.
+- [ ] Add atomic checkpoint save/resume with optimizer and RNG state.
+- [ ] Add a CPU smoke-training test and hardware-gated GPU test.
+- [ ] Connect the training engine to Training Studio and Live Timeline.
 
 **Acceptance:** deterministic smoke test overfits a tiny dataset; loss and checkpoints are recorded; interrupted training resumes; CPU test path works; GPU test is optional and hardware-gated.
 
@@ -120,7 +125,7 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 - Register base models, adapters, checkpoints, merged models and releases.
 - Record dataset hashes, source model revision, training configuration, software versions and hardware.
-- Export Hugging Face-style directories.
+- Export Hugging Face-style model directories.
 - Convert supported architectures to GGUF using llama.cpp tooling.
 - Quantise selected GGUF variants.
 - Generate Ollama Modelfiles and import instructions.
