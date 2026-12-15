@@ -44,3 +44,27 @@ def test_report_explains_vram_is_not_pooled():
     assert "VRAM is not pooled" in rendered
     assert "GPU 0: GPU A" in rendered
     assert "GPU 1: GPU B" in rendered
+
+
+def test_detect_hardware_uses_nvidia_smi_runner(monkeypatch):
+    import subprocess
+
+    from model_forge.hardware import detector
+
+    completed = subprocess.CompletedProcess(
+        args=["nvidia-smi"],
+        returncode=0,
+        stdout="NVIDIA GeForce GTX 1660, 6144, 5000, 7.5, 560.94, GPU-1660\\n",
+        stderr="",
+    )
+    monkeypatch.setattr(
+        detector,
+        "_probe_torch",
+        lambda: ("2.x", "12.6", True, None),
+    )
+
+    report = detector.detect_hardware(command_runner=lambda *args, **kwargs: completed)
+
+    assert len(report.gpus) == 1
+    assert report.gpus[0].name == "NVIDIA GeForce GTX 1660"
+    assert report.torch_cuda_available is True
