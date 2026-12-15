@@ -1,0 +1,116 @@
+"""Main desktop window and initial navigation shell."""
+
+from __future__ import annotations
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
+
+from model_forge import __version__
+
+
+class MainWindow(QMainWindow):
+    """Minimal, responsive shell for the Model Forge workflow."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setWindowTitle("Model Forge")
+        self.resize(1180, 760)
+        self.setMinimumSize(900, 600)
+
+        tabs = QTabWidget()
+        tabs.setDocumentMode(True)
+        tabs.addTab(self._dashboard_page(), "Dashboard")
+        tabs.addTab(self._placeholder_page(
+            "Model Studio",
+            "Create a model from scratch or select a pretrained base.",
+        ), "Model Studio")
+        tabs.addTab(self._placeholder_page(
+            "Dataset Studio",
+            "Import and inspect Hugging Face datasets or local files.",
+        ), "Dataset Studio")
+        tabs.addTab(self._placeholder_page(
+            "Training Studio",
+            "Configure and launch a reproducible training run.",
+        ), "Training Studio")
+        tabs.addTab(self._placeholder_page(
+            "Live Optimisation Timeline",
+            "Live training events, metrics, throughput and hardware telemetry.",
+        ), "Live Timeline")
+        tabs.addTab(self._placeholder_page(
+            "Evaluation Lab",
+            "Measure instruction following, tool use and regressions.",
+        ), "Evaluation")
+        tabs.addTab(self._placeholder_page(
+            "Model Registry",
+            "Track model lineage, adapters, checkpoints and releases.",
+        ), "Registry")
+        tabs.addTab(self._placeholder_page(
+            "Export Centre",
+            "Package Hugging Face models and validated GGUF/Ollama exports.",
+        ), "Export")
+
+        self.setCentralWidget(tabs)
+        self.statusBar().showMessage(f"Model Forge {__version__} | Foundation build")
+
+    @staticmethod
+    def _dashboard_page() -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(32, 28, 32, 28)
+        layout.setSpacing(14)
+
+        heading = QLabel("Build models. Understand every step.")
+        heading.setObjectName("dashboardHeading")
+        heading.setStyleSheet("font-size: 25px; font-weight: 600;")
+        layout.addWidget(heading)
+
+        intro = QLabel(
+            "Your local model-development workspace. Start with a scratch model, "
+            "prepare a dataset, or fine-tune a pretrained assistant."
+        )
+        intro.setWordWrap(True)
+        intro.setMaximumWidth(760)
+        layout.addWidget(intro)
+
+        section = QLabel("Development status")
+        section.setStyleSheet("font-size: 17px; font-weight: 600; margin-top: 18px;")
+        layout.addWidget(section)
+
+        status = QLabel(
+            "Foundation build\n"
+            "• Desktop shell and navigation are available.\n"
+            "• Training backends are not installed or activated by this shell.\n"
+            "• Hardware detection and dependency preflight are next.\n"
+            "• No model or dataset is downloaded automatically."
+        )
+        status.setWordWrap(True)
+        status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        status.setStyleSheet(
+            "QLabel { padding: 18px; border: 1px solid palette(mid); "
+            "border-radius: 8px; line-height: 1.5; }"
+        )
+        layout.addWidget(status)
+        layout.addStretch(1)
+
+        footer = QLabel("Local-first • Reproducible • Small-GPU aware")
+        footer.setStyleSheet("color: palette(mid);")
+        layout.addWidget(footer)
+        return page
+
+    @staticmethod
+    def _placeholder_page(title: str, description: str) -> QWidget:
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(32, 28, 32, 28)
+        heading = QLabel(title)
+        heading.setStyleSheet("font-size: 22px; font-weight: 600;")
+        detail = QLabel(description)
+        detail.setWordWrap(True)
+        detail.setMaximumWidth(720)
+        state = QLabel("Planned feature. This area will become functional in a later milestone.")
+        state.setStyleSheet("color: palette(mid); margin-top: 18px;")
+        layout.addWidget(heading)
+        layout.addWidget(detail)
+        layout.addWidget(state)
+        layout.addStretch(1)
+        return page
