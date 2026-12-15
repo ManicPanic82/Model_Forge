@@ -8,7 +8,6 @@ import os
 import platform
 import subprocess
 from dataclasses import dataclass, field
-from typing import Sequence
 
 
 @dataclass(frozen=True)
@@ -19,11 +18,10 @@ class GPUDevice:
     compute_capability: str | None = None
     driver_version: str | None = None
     uuid: str | None = None
-    torch_device_name: str | None = None
 
     @property
     def supports_bnb_nf4_by_documented_compute_capability(self) -> bool | None:
-        """Return the documented CC 6.0+ capability check, not an install guarantee."""
+        """Check the documented CC 6.0 threshold, not whether installation will succeed."""
         if not self.compute_capability:
             return None
         try:
@@ -116,12 +114,7 @@ def _probe_torch() -> tuple[str | None, str | None, bool | None, str | None]:
         return None, None, None, f"PyTorch is not available: {exc}"
 
     try:
-        available = bool(torch.cuda.is_available())
-        names: dict[int, str] = {}
-        if available:
-            for index in range(torch.cuda.device_count()):
-                names[index] = torch.cuda.get_device_name(index)
-        return torch.__version__, torch.version.cuda, available, names, None
+        return torch.__version__, torch.version.cuda, bool(torch.cuda.is_available()), None
     except Exception as exc:
         return torch.__version__, torch.version.cuda, False, f"PyTorch CUDA probe failed: {exc}"
 
@@ -157,20 +150,6 @@ def detect_hardware(
     torch_version, torch_cuda, torch_available, torch_note = _probe_torch()
     if torch_note:
         notes.append(torch_note)
-
-    if gpus and torch_names:
-        gpus = tuple(
-            GPUDevice(
-                name=gpu.name,
-                total_vram_mib=gpu.total_vram_mib,
-                free_vram_mib=gpu.free_vram_mib,
-                compute_capability=gpu.compute_capability,
-                driver_version=gpu.driver_version,
-                uuid=gpu.uuid,
-                torch_device_name=torch_names.get(index),
-            )
-            for index, gpu in enumerate(gpus)
-        )
 
     total_ram, available_ram = _read_ram()
     return HardwareReport(
@@ -217,10 +196,12 @@ def format_hardware_report(report: HardwareReport) -> str:
         lines.append(f"    Compute capability: {gpu.compute_capability or 'Unknown'}")
         lines.append(f"    Driver: {gpu.driver_version or 'Unknown'}")
         if gpu.supports_bnb_nf4_by_documented_compute_capability is not None:
-            lines.append(
-                "    bitsandbytes NF4/FP4 compute-capability check: "
-                + ("meets documented CC threshold" if gpu.supports_bnb_nf4_by_documented_compute_capability else "below documented CC threshold")
+            status = (
+                "meets documented CC threshold"
+                if gpu.supports_bnb_nf4_by_documented_compute_capability
+                else "below documented CC threshold"
             )
+            lines.append(f"    bitsandbytes NF4/FP4 compute-capability check: {status}")
     if report.notes:
         lines.extend(["", "Notes:", *(f"  - {note}" for note in report.notes)])
     lines.extend(["", "GPU memory is reported per device. VRAM is not pooled across cards."])
