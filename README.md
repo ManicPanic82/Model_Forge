@@ -63,7 +63,7 @@ python -m pip install -e ".[dev]"
 python -m model_forge
 ```
 
-The optional training and dataset dependencies are deliberately not installed by the desktop quick start. They will be added only when their corresponding workflow is ready and the compatibility checks pass.
+The optional training, dataset and tokenizer dependencies are deliberately not installed by the desktop quick start. Install only the extras needed for a workflow, for example `python -m pip install -e ".[datasets,tokenizer]"` for dataset and tokenizer preparation.
 
 ## Project status
 
