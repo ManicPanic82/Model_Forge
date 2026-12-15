@@ -75,7 +75,7 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 5: Scratch Training Engine
 
-**Progress:** the PyTorch decoder, resumable training loop, streaming token preparation and a first Training Studio are implemented. Tokenizer manifests are hash-verified and can synchronise model vocabulary size. Token streams are stored as int32 files and memory-mapped for training. Training Studio supports training/validation streams, CUDA/CPU/automatic device choice, cancellation and checkpoint resume. The Live Timeline and mixed-precision/activation-checkpointing support remain open.
+**Progress:** the PyTorch decoder, resumable training loop, streaming token preparation and a first Training Studio are implemented. Tokenizer manifests are hash-verified and can synchronise model vocabulary size. Token streams are stored as int32 files and memory-mapped for training. Tokenizer SHA-256 fingerprints are bound into architecture configs and checked before training. Training Studio supports training/validation streams, CUDA/CPU/automatic device choice, cancellation and checkpoint resume. The Live Timeline and mixed-precision/activation-checkpointing support remain open.
 
 - [x] Implement a small, readable PyTorch decoder-only model.
 - [x] Implement causal next-token forward and loss calculation.
