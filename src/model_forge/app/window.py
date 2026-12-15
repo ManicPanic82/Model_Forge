@@ -19,7 +19,7 @@ class MainWindow(QMainWindow):
 
         tabs = QTabWidget()
         tabs.setDocumentMode(True)
-        tabs.addTab(self._dashboard_page(), "Dashboard")
+        tabs.addTab(self._dashboard_page(), "Dashboard")\n        tabs.addTab(HardwarePage(), "Hardware")
         tabs.addTab(self._placeholder_page(
             "Model Studio",
             "Create a model from scratch or select a pretrained base.",
