@@ -158,6 +158,23 @@ def train_scratch_model(
     output.mkdir(parents=True, exist_ok=True)
     checkpoint_path = output / "latest_checkpoint.pt"
     metrics_path = output / "metrics.jsonl"
+    if resume_from is None and (checkpoint_path.exists() or metrics_path.exists()):
+        raise FileExistsError(
+            f"Run output already contains training state: {output}. "
+            "Choose a new output folder or explicitly resume from a checkpoint."
+        )
+    model_config = (
+        asdict(model.config)
+        if hasattr(model, "config") and is_dataclass(model.config)
+        else None
+    )
+    vocab_size = getattr(getattr(model, "config", None), "vocab_size", None)
+    if vocab_size is not None:
+        for name, stream in (("training", train_tokens), ("validation", validation_tokens)):
+            if stream is not None and stream.numel() and (
+                int(stream.min()) < 0 or int(stream.max()) >= vocab_size
+            ):
+                raise ValueError(f"{name.capitalize()} token stream contains IDs outside model vocabulary.")
     model.to(target_device)
     optimiser = torch.optim.AdamW(
         model.parameters(), lr=config.learning_rate, weight_decay=config.weight_decay
@@ -169,16 +186,11 @@ def train_scratch_model(
     if target_device.type == "cuda":
         torch.cuda.manual_seed_all(config.seed)
 
-    model_config = (
-        asdict(model.config)
-        if hasattr(model, "config") and is_dataclass(model.config)
-        else None
-    )
     start_step = 0
     history: list[dict[str, float | int]] = []
     if resume_from is not None:
         checkpoint = torch.load(
-            Path(resume_from), map_location=target_device, weights_only=False
+            Path(resume_from), map_location=target_device, weights_only=True
         )
         saved_config = dict(checkpoint.get("config", {}))
         requested_config = asdict(config)
