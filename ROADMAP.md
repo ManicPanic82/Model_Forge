@@ -19,7 +19,8 @@ This roadmap is the project delivery contract. A phase is complete only when its
 ## Phase 1: Application foundation
 
 - Establish package layout, configuration, logging and typed domain models.
-- [x] Build the initial PySide6 desktop shell with workflow navigation.\n- [ ] Refine the guided workflow and visual design.
+- [x] Build the initial PySide6 desktop shell with workflow navigation.
+- [ ] Refine the guided workflow and visual design.
 - Add SQLite metadata storage and migrations.
 - [x] Add background job infrastructure with cancellation, progress and structured lifecycle events.
 - Add settings for model, dataset, cache, output and temporary directories.
@@ -27,7 +28,9 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 **Acceptance:** app launches on the target Windows environment; UI remains responsive during a simulated job; settings persist; logs identify failures clearly; unit tests pass.
 
-## Phase 2: Hardware and runtime detection\n\n**Progress:** initial dependency-light discovery and a background diagnostics view are implemented. Full backend capability probes and resource estimates remain open.
+## Phase 2: Hardware and runtime detection
+
+**Progress:** initial dependency-light discovery and a background diagnostics view are implemented. Full backend capability probes and resource estimates remain open.
 
 - Detect CPU, RAM, GPU devices, VRAM and driver/runtime information.
 - Detect PyTorch CUDA availability and per-device compute capability.
@@ -39,11 +42,12 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 3: Dataset Studio
 
-- [ ] Import Hugging Face datasets by repository, configuration and split.
+**Progress:** local file inspection/import and streaming Hugging Face Hub ingestion are implemented. Schema normalisation, deduplication, quality filtering and split tooling remain open.
+
+- [x] Import Hugging Face datasets by repository, configuration and split using streaming.
 - [x] Import local JSONL, JSON, CSV and TXT files into a canonical JSONL copy.
 - [x] Support Parquet through the optional Datasets dependency.
 - [x] Record source path, format, import timestamp, row count and SHA-256 provenance manifest.
-- [ ] Add full Hugging Face Hub import and split/configuration selection.
 - Preview samples and identify schemas.
 - Normalise text and conversational records into a canonical internal format.
 - Add deduplication, quality checks, filtering and train/validation/test splitting.

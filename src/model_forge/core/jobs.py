@@ -61,6 +61,8 @@ class _JobRunnable(QRunnable):
                 self.signals.cancelled.emit(self.job_id)
             else:
                 self.signals.succeeded.emit(self.job_id, result)
+        except InterruptedError:
+            self.signals.cancelled.emit(self.job_id)
         except Exception:
             self.signals.failed.emit(self.job_id, traceback.format_exc())
 
@@ -106,7 +108,7 @@ class JobManager(QObject):
 
     def cancel(self, job_id: str) -> bool:
         item = self._jobs.get(job_id)
-        if item is None:
+        if item is None or item[1] not in {"queued", "running"}:
             return False
         item[2].set()
         return True
@@ -139,7 +141,9 @@ class JobManager(QObject):
         if item is not None:
             self._jobs[job_id] = (item[0], state, item[2])
             self.jobs_changed.emit()
-        self._signals.pop(job_id, None)
+        signals = self._signals.pop(job_id, None)
+        if signals is not None:
+            signals.deleteLater()
 
     @Slot(str, object)
     def _on_succeeded(self, job_id: str, result: Any) -> None:

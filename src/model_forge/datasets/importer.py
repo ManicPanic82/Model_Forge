@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterator
@@ -101,9 +101,11 @@ def inspect_dataset(path: str | Path, sample_size: int = 8) -> DatasetPreview:
     samples: list[dict[str, Any]] = []
     total: int | None = None
     try:
+        limit = max(1, sample_size)
         for index, record in enumerate(_iter_records(source)):
-            if index < max(1, sample_size):
-                samples.append(record)
+            if index >= limit:
+                break
+            samples.append(record)
     except (OSError, UnicodeError, json.JSONDecodeError, csv.Error) as exc:
         raise DatasetImportError(str(exc)) from exc
     if source.suffix.lower() == ".txt":
@@ -142,7 +144,7 @@ def import_dataset(
         raise DatasetImportError(f"Unsupported file type: {path.suffix or '(no extension)'}")
 
     digest = hashlib.sha256()
-    dataset_id = f"{path.stem}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+    dataset_id = f"{path.stem}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}"
     destination = Path(output_root).expanduser().resolve() / dataset_id
     destination.mkdir(parents=True, exist_ok=False)
     output_path = destination / "records.jsonl"

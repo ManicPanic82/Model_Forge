@@ -16,6 +16,7 @@ def test_main_window_has_expected_workflow_tabs(qtbot):
         "Hardware",
         "Model Studio",
         "Dataset Studio",
+        "Jobs",
         "Training Studio",
         "Live Timeline",
         "Evaluation",

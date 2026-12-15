@@ -22,7 +22,7 @@ class MainWindow(QMainWindow):
         self.resize(1180, 760)
         self.setMinimumSize(900, 600)
 
-        self.job_manager = JobManager(self)
+        self.job_manager = JobManager(parent=self)
         tabs = QTabWidget()
         tabs.setDocumentMode(True)
         tabs.addTab(self._dashboard_page(), "Dashboard")
