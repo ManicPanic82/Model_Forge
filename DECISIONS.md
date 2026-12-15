@@ -90,3 +90,20 @@ The first scratch model is a small proof of pipeline, not a claim of production 
 - First supported QLoRA quantisation backend on Windows.
 - Exact export support matrix for the selected model architecture.
 - Whether to include a bundled local inference runtime or rely on external Ollama installation.
+
+
+## ADR-011: First assistant benchmark candidate
+
+**Status:** Provisional
+
+Qwen3-0.6B-Instruct is the first assistant benchmark candidate. SmolLM2-360M-Instruct is the lightweight comparison. Neither is declared the final production base until local evaluation verifies instruction following, tool-call reliability, memory use, speed, and export compatibility.
+
+**Reason:** The Qwen3-0.6B model card documents instruction and agent/tool capabilities and reports Apache-2.0 licensing. The SmolLM2 card specifically associates function-calling support with its 1.7B model, so its 360M model is better treated as a lightweight comparison.
+
+## ADR-012: Windows QLoRA evaluation target
+
+**Status:** Accepted for validation, not yet declared stable
+
+Evaluate bitsandbytes NF4/FP4 and 8-bit optimizer support on the GTX 1660 using an isolated environment. Do not target the GTX 980 for this backend because current documented Windows CUDA builds target sm60 and above, while the GTX 980 is sm52.
+
+**Reason:** Current upstream Windows build guidance includes CUDA 12.4-12.6 targets that cover sm75. Exact package/runtime compatibility still needs an end-to-end smoke test.
