@@ -5,7 +5,8 @@ from PySide6.QtWidgets import (
     QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
     QSpinBox, QTextEdit, QVBoxLayout, QWidget,
 )
-from model_forge.models.config import ModelConfig, forge_001_config\nfrom model_forge.models.token_stream import config_for_tokenizer
+from model_forge.models.config import ModelConfig, forge_001_config
+from model_forge.models.token_stream import config_for_tokenizer
 
 
 class ArchitecturePage(QWidget):
