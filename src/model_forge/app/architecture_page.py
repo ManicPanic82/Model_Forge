@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 from PySide6.QtWidgets import (
-    QComboBox, QFormLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
+    QComboBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
     QSpinBox, QTextEdit, QVBoxLayout, QWidget,
 )
-from model_forge.models.config import ModelConfig, forge_001_config
+from model_forge.models.config import ModelConfig, forge_001_config\nfrom model_forge.models.token_stream import config_for_tokenizer
 
 
 class ArchitecturePage(QWidget):
@@ -44,7 +44,10 @@ class ArchitecturePage(QWidget):
         validate.clicked.connect(self.update_estimate)
         save = QPushButton("Save config.json")
         save.clicked.connect(self.save_config)
+        use_tokenizer = QPushButton("Use tokenizer manifest")
+        use_tokenizer.clicked.connect(self.apply_tokenizer_manifest)
         actions.addWidget(validate)
+        actions.addWidget(use_tokenizer)
         actions.addWidget(save)
         for control in (self.vocab, self.hidden, self.layers, self.heads, self.kv_heads, self.intermediate, self.context):
             control.valueChanged.connect(self.update_estimate)
@@ -97,8 +100,24 @@ class ArchitecturePage(QWidget):
             "allocator fragmentation and data batches, so actual peak VRAM will be higher."
         )
 
+    def apply_tokenizer_manifest(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Choose tokenizer manifest", "", "Tokenizer manifest (manifest.json)"
+        )
+        if not path:
+            return
+        try:
+            updated = config_for_tokenizer(self.current_config(), path)
+        except (OSError, ValueError, KeyError) as exc:
+            QMessageBox.warning(self, "Tokenizer not applied", str(exc))
+            return
+        self.vocab.setValue(updated.vocab_size)
+        QMessageBox.information(
+            self, "Tokenizer applied",
+            f"Architecture vocabulary synchronised to {updated.vocab_size:,} tokens."
+        )
+
     def save_config(self) -> None:
-        from PySide6.QtWidgets import QFileDialog
         config = self.current_config()
         errors = config.validate()
         if errors:
