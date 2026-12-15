@@ -153,20 +153,16 @@ class DatasetPage(QWidget):
         if isinstance(result, dict) and "split_paths" in result:
             counts = result["counts"]
             self.preview.setPlainText(
-                "Preparation complete\nDataset: " + str(result["dataset_id"]) + "\n"
-                + "Train: " + str(counts["train"]) + " | Validation: " + str(counts["validation"]) + " | Test: " + str(counts["test"]) + "\n"
-                + "Duplicates removed: " + str(result["duplicates_removed"]) + "\nInvalid: " + str(counts["invalid"]) + "\n"
+                "Preparation complete\\nDataset: " + str(result["dataset_id"]) + "\\n"
+                + "Train: " + str(counts["train"]) + " | Validation: " + str(counts["validation"]) + " | Test: " + str(counts["test"]) + "\\n"
+                + "Duplicates removed: " + str(result["duplicates_removed"]) + "\\nInvalid: " + str(counts["invalid"]) + "\\n"
                 + "Manifest: " + str(result["manifest_path"])
             )
         elif hasattr(result, "manifest_path"):
-            self.preview.setPlainText(
             self.path_edit.setText(str(result.output_path))
-                f"Import complete\nDataset: {result.dataset_id}\nRows: {result.rows_written:,}\n"
-                f"SHA-256: {result.sha256}\nRecords: {result.output_path}\nManifest: {result.manifest_path}"
-            )
             self.preview.setPlainText(
-                f"Import complete\nDataset: {result.dataset_id}\nRows: {result.rows_written:,}\n"
-                f"SHA-256: {result.sha256}\nRecords: {result.output_path}\nManifest: {result.manifest_path}"
+                f"Import complete\\nDataset: {result.dataset_id}\\nRows: {result.rows_written:,}\\n"
+                f"SHA-256: {result.sha256}\\nRecords: {result.output_path}\\nManifest: {result.manifest_path}"
             )
 
     def _on_failure(self, job_id: str, details: str) -> None:
