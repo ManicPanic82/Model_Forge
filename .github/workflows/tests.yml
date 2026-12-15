@@ -44,7 +44,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -e ".[dev]"
-      - name: Run decoder and scratch-training tests
+      - name: Run decoder, token-stream and scratch-training tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest tests/test_decoder.py tests/test_scratch_training.py
+        run: python -m pytest tests/test_decoder.py tests/test_token_stream.py tests/test_scratch_training.py
