@@ -60,7 +60,8 @@ class ModelConfig:
         if self.dtype not in {"float32", "float16", "bfloat16"}:
             errors.append("Dtype must be float32, float16 or bfloat16.")
         if self.tokenizer_sha256 is not None and (
-            len(self.tokenizer_sha256) != 64
+            not isinstance(self.tokenizer_sha256, str)
+            or len(self.tokenizer_sha256) != 64
             or any(character not in "0123456789abcdef" for character in self.tokenizer_sha256.lower())
         ):
             errors.append("Tokenizer SHA-256 must be a 64-character hexadecimal digest.")
