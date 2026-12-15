@@ -37,3 +37,31 @@ def test_tokenizer_rejects_noncanonical_records(tmp_path):
 def test_required_special_tokens_are_unique():
     assert len(SPECIAL_TOKENS) == len(set(SPECIAL_TOKENS))
     assert "<|assistant|>" in SPECIAL_TOKENS
+
+
+def test_train_tokenizer_and_prepare_disk_backed_token_stream(tmp_path):
+    pytest.importorskip("tokenizers")
+    from model_forge.models.token_stream import prepare_token_stream
+
+    source = tmp_path / "train.jsonl"
+    rows = [
+        {"messages": [
+            {"role": "user", "content": "What is a small transformer?"},
+            {"role": "assistant", "content": "A compact neural language model."},
+        ]}
+        for _ in range(8)
+    ]
+    source.write_text(
+        "".join(json.dumps(row) + "\\n" for row in rows), encoding="utf-8"
+    )
+    trained = train_bpe_tokenizer(source, tmp_path / "tokenizers", 512, 1)
+    token_stream = prepare_token_stream(
+        source, trained["output_dir"], tmp_path / "packed" / "train.bin"
+    )
+    metadata = json.loads(token_stream["metadata_path"].read_text(encoding="utf-8"))
+    assert token_stream["token_count"] >= 2
+    assert token_stream["token_stream"].stat().st_size == token_stream["token_count"] * 4
+    assert metadata["tokenizer_sha256"] == json.loads(
+        (trained["output_dir"] / "manifest.json").read_text(encoding="utf-8")
+    )["tokenizer_sha256"]
+    assert metadata["vocab_size"] == trained["vocab_size"]
