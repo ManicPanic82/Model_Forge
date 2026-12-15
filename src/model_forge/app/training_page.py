@@ -89,7 +89,10 @@ def _execute_training(
         update_interval = max(1, max_steps // 100)
         if step == 1 or step % update_interval == 0 or step == max_steps:
             percent = int(step * 100 / max_steps)
-            report(percent, f"Step {step:,}/{max_steps:,} | loss {metrics['train_loss']:.4f}")
+            detail = f"Step {step:,}/{max_steps:,} | loss {metrics['train_loss']:.4f}"
+            if "validation_loss" in metrics:
+                detail += f" | validation loss {metrics['validation_loss']:.4f}"
+            report(percent, detail)
 
     result = train_scratch_model(
         model, tokens, output_dir, training_config,
