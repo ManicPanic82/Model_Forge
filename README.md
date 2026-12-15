@@ -36,7 +36,7 @@ The first supported development environment is Windows 10/11 with NVIDIA CUDA. T
 
 **Choose a model path → prepare data → configure training → run and observe → evaluate → register → export → validate in the target runtime.**
 
-The interface will expose this as a straightforward guided workflow, while retaining advanced controls for users who want them. Architecture Studio provides a validated Forge-001 configuration; the first PyTorch decoder implementation is available through the optional training extra.
+The interface exposes this as a guided workflow. Architecture Studio can synchronise its vocabulary from a verified tokenizer manifest. Tokenizer Studio can produce packed, disk-backed token streams; Training Studio can launch scratch training, use an optional validation stream, cancel jobs and resume from checkpoints.
 
 ## Documentation
 
@@ -63,11 +63,11 @@ python -m pip install -e ".[dev]"
 python -m model_forge
 ```
 
-The optional training, dataset and tokenizer dependencies are deliberately not installed by the desktop quick start. Install only the extras needed for a workflow, for example `python -m pip install -e ".[training,tokenizer]"` for scratch model and tokenizer work.
+The optional training, dataset and tokenizer dependencies are deliberately not installed by the desktop quick start. Install only the extras needed for a workflow. For scratch model and tokenizer work, use `python -m pip install -e ".[training,tokenizer]"`. The `training` extra installs PyTorch only. Pretrained-model fine-tuning dependencies are separate: `python -m pip install -e ".[finetuning]"`.
 
 ## Project status
 
-**Phase 5: Scratch Training Engine in progress.** The application shell, hardware diagnostics, dataset preparation, validated architecture configuration and optional tokenizer training are implemented. The first PyTorch decoder provides RMSNorm, RoPE, GQA causal attention, SwiGLU and correctly shifted next-token loss. A resumable training engine adds deterministic token-window batches, gradient accumulation, clipping, validation metrics, cancellation and atomic checkpoints. Training Studio and Live Timeline integration are next.
+**Phase 5: Scratch Training Engine in progress.** The PyTorch decoder, deterministic training loop, gradient accumulation, clipping, validation loss, metrics, cancellation and safe atomic checkpoints are implemented. Architecture Studio can sync tokenizer vocabulary; Tokenizer Studio can create disk-backed packed token streams; Training Studio can launch runs and resume checkpoints. The Live Timeline, mixed precision, activation checkpointing and GPU integration validation remain open.
 
 ## Guiding rule
 
