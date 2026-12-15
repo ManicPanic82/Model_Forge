@@ -85,6 +85,22 @@ def _execute_training(
     else:
         device = torch.device("cpu")
 
+    device_name = "CPU"
+    free_memory_gib = None
+    if device.type == "cuda":
+        device_name = torch.cuda.get_device_name(device)
+        free_bytes, total_bytes = torch.cuda.mem_get_info(device)
+        free_memory_gib = free_bytes / (1024 ** 3)
+        static_bytes = config.resource_estimate()["full_training_static_bytes"]
+        required_with_reserve = static_bytes * 1.35
+        if required_with_reserve > free_bytes:
+            raise RuntimeError(
+                f"Insufficient free VRAM on {device_name}: {free_memory_gib:.2f} GiB free, "
+                f"approximately {required_with_reserve / (1024 ** 3):.2f} GiB required "
+                "for static training state plus a safety reserve. Activations and workspaces "
+                "can require additional memory; reduce the model or use CPU."
+            )
+
     training_config = ScratchTrainingConfig(
         max_steps=max_steps,
         batch_size=batch_size,
@@ -110,6 +126,9 @@ def _execute_training(
         cancel_event=cancel_event, progress=on_progress,
     )
     result["device"] = str(device)
+    result["device_name"] = device_name
+    if free_memory_gib is not None:
+        result["free_memory_gib_at_start"] = round(free_memory_gib, 3)
     return result
 
 
@@ -260,6 +279,7 @@ class TrainingPage(QWidget):
             return
         self.report.appendPlainText(
             f"\nTraining {result['status']} on {result.get('device', 'unknown device')}."
+            f"\nDevice: {result.get('device_name', result.get('device', 'unknown'))}"
             f"\nFinal step: {result['step']:,}"
             f"\nLatest loss: {result['train_loss']:.4f}"
             f"\nCheckpoint: {result['checkpoint']}"
