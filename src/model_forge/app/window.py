@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWid
 
 from model_forge import __version__
 from model_forge.app.hardware_page import HardwarePage
+from model_forge.app.settings_page import SettingsPage
 
 
 class MainWindow(QMainWindow):
@@ -46,6 +47,7 @@ class MainWindow(QMainWindow):
             "Model Registry",
             "Track model lineage, adapters, checkpoints and releases.",
         ), "Registry")
+        tabs.addTab(SettingsPage(), "Settings")
         tabs.addTab(self._placeholder_page(
             "Export Centre",
             "Package Hugging Face models and validated GGUF/Ollama exports.",
