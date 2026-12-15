@@ -21,6 +21,8 @@ def _execute_training(
     accumulation: int,
     learning_rate: float,
     device_choice: str,
+    validation_stream_path: str,
+    resume_checkpoint: str,
     cancel_event,
     report,
 ):
@@ -48,6 +50,16 @@ def _execute_training(
     if sequence_length > config.max_position_embeddings:
         raise ValueError("Training sequence length exceeds the model context length.")
     tokens = load_token_stream(stream_path)
+    validation_tokens = None
+    if validation_stream_path:
+        validation_path = Path(validation_stream_path).expanduser().resolve()
+        validation_metadata_path = validation_path.with_suffix(validation_path.suffix + ".json")
+        if not validation_metadata_path.is_file():
+            raise FileNotFoundError(f"Validation token metadata is missing: {validation_metadata_path}")
+        validation_metadata = json.loads(validation_metadata_path.read_text(encoding="utf-8"))
+        if validation_metadata.get("vocab_size") != config.vocab_size:
+            raise ValueError("Validation token stream vocabulary does not match the model vocabulary.")
+        validation_tokens = load_token_stream(validation_path)
     if tokens.numel() and (int(tokens.min()) < 0 or int(tokens.max()) >= config.vocab_size):
         raise ValueError("Token stream contains IDs outside the model vocabulary.")
 
@@ -74,7 +86,9 @@ def _execute_training(
         report(percent, f"Step {step:,}/{max_steps:,} | loss {metrics['train_loss']:.4f}")
 
     result = train_scratch_model(
-        model, tokens, output_dir, training_config, device=device,
+        model, tokens, output_dir, training_config,
+        validation_tokens=validation_tokens, device=device,
+        resume_from=resume_checkpoint or None,
         cancel_event=cancel_event, progress=on_progress,
     )
     result["device"] = str(device)
@@ -103,9 +117,13 @@ class TrainingPage(QWidget):
 
         self.config_path = QLineEdit("No model config selected")
         self.token_path = QLineEdit("No token stream selected")
+        self.validation_path = QLineEdit("")
+        self.resume_path = QLineEdit("")
         self.output_path = QLineEdit(str(Path.home() / "ModelForgeRuns" / "Forge-001"))
         form.addRow("Architecture config", self._browse_row(self.config_path, "config"))
-        form.addRow("Packed token stream", self._browse_row(self.token_path, "tokens"))
+        form.addRow("Packed training tokens", self._browse_row(self.token_path, "tokens"))
+        form.addRow("Packed validation tokens (optional)", self._browse_row(self.validation_path, "validation"))
+        form.addRow("Resume checkpoint (optional)", self._browse_row(self.resume_path, "checkpoint"))
         form.addRow("Run output folder", self._browse_row(self.output_path, "output"))
 
         self.steps = QSpinBox()
@@ -174,8 +192,10 @@ class TrainingPage(QWidget):
     def _browse(field, kind: str) -> None:
         if kind == "config":
             path, _ = QFileDialog.getOpenFileName(None, "Choose model config", "", "JSON (*.json)")
-        elif kind == "tokens":
+        elif kind in {"tokens", "validation"}:
             path, _ = QFileDialog.getOpenFileName(None, "Choose packed token stream", "", "Token stream (*.bin)")
+        elif kind == "checkpoint":
+            path, _ = QFileDialog.getOpenFileName(None, "Choose training checkpoint", "", "PyTorch checkpoint (*.pt)")
         else:
             path = QFileDialog.getExistingDirectory(None, "Choose run output folder", field.text())
         if path:
@@ -194,7 +214,7 @@ class TrainingPage(QWidget):
         args = (
             config_path, token_path, output_path, self.steps.value(), self.batch.value(),
             self.sequence.value(), self.accumulation.value(), self.learning_rate.value(),
-            self.device.currentText(),
+            self.device.currentText(), self.validation_path.text(), self.resume_path.text(),
         )
         self.report.setPlainText("Preparing scratch-training job...")
         self._job_id = self._jobs.submit(
