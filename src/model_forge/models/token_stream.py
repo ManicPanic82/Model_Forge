@@ -32,7 +32,11 @@ def load_tokenizer_manifest(manifest_path: str | Path) -> dict[str, Any]:
 def config_for_tokenizer(config: ModelConfig, manifest_path: str | Path) -> ModelConfig:
     """Return a validated architecture config whose vocabulary matches a tokenizer."""
     manifest = load_tokenizer_manifest(manifest_path)
-    updated = replace(config, vocab_size=manifest["actual_vocab_size"])
+    updated = replace(
+        config,
+        vocab_size=manifest["actual_vocab_size"],
+        tokenizer_sha256=manifest["tokenizer_sha256"],
+    )
     errors = updated.validate()
     if errors:
         raise ValueError("Tokenizer/model configuration mismatch: " + "; ".join(errors))
