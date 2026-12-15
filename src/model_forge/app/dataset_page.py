@@ -1,0 +1,144 @@
+"""Dataset Studio: inspect local sources and import local or Hub datasets."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from PySide6.QtWidgets import (
+    QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+    QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget,
+)
+
+from model_forge.core.jobs import JobManager
+from model_forge.core.settings import SettingsStore
+from model_forge.datasets.hub import import_hub_dataset
+from model_forge.datasets.importer import DatasetImportError, import_dataset, inspect_dataset
+
+
+class DatasetPage(QWidget):
+    def __init__(self, jobs: JobManager, settings: SettingsStore | None = None) -> None:
+        super().__init__()
+        self._jobs = jobs
+        self._settings = settings or SettingsStore()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setSpacing(10)
+
+        heading = QLabel("Dataset Studio")
+        heading.setStyleSheet("font-size: 22px; font-weight: 600;")
+        intro = QLabel(
+            "Inspect local CSV, JSON, JSONL, TXT and optional Parquet files, or stream a "
+            "Hugging Face dataset split. Imports create canonical JSONL copies and provenance manifests."
+        )
+        intro.setWordWrap(True)
+
+        local_form = QFormLayout()
+        self.path_edit = QLineEdit()
+        self.path_edit.setPlaceholderText("Choose a local dataset file")
+        browse = QPushButton("Browse")
+        browse.clicked.connect(self.browse)
+        local_row = QHBoxLayout()
+        local_row.addWidget(self.path_edit, 1)
+        local_row.addWidget(browse)
+        local_widget = QWidget()
+        local_widget.setLayout(local_row)
+        local_form.addRow("Local file", local_widget)
+        inspect = QPushButton("Inspect local file")
+        inspect.clicked.connect(self.inspect)
+        import_button = QPushButton("Import local copy")
+        import_button.clicked.connect(self.start_local_import)
+        local_actions = QHBoxLayout()
+        local_actions.addWidget(inspect)
+        local_actions.addWidget(import_button)
+
+        hub_form = QFormLayout()
+        self.hub_id = QLineEdit()
+        self.hub_id.setPlaceholderText("owner/dataset")
+        self.hub_config = QLineEdit()
+        self.hub_config.setPlaceholderText("Optional configuration")
+        self.hub_split = QLineEdit("train")
+        self.hub_limit = QSpinBox()
+        self.hub_limit.setRange(0, 100000000)
+        self.hub_limit.setValue(1000)
+        self.hub_limit.setSpecialValueText("All records")
+        hub_form.addRow("Hugging Face dataset", self.hub_id)
+        hub_form.addRow("Configuration", self.hub_config)
+        hub_form.addRow("Split", self.hub_split)
+        hub_form.addRow("Maximum records", self.hub_limit)
+        hub_import = QPushButton("Stream and import from Hub")
+        hub_import.clicked.connect(self.start_hub_import)
+
+        self.preview = QPlainTextEdit()
+        self.preview.setReadOnly(True)
+        self.preview.setPlaceholderText("Dataset preview and import results appear here.")
+        self.preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        layout.addWidget(heading)
+        layout.addWidget(intro)
+        layout.addLayout(local_form)
+        layout.addLayout(local_actions)
+        layout.addSpacing(8)
+        layout.addWidget(QLabel("Hugging Face Hub"))
+        layout.addLayout(hub_form)
+        layout.addWidget(hub_import)
+        layout.addWidget(self.preview, 1)
+        self._jobs.job_succeeded.connect(self._on_success)
+        self._jobs.job_failed.connect(self._on_failure)
+
+    def browse(self) -> None:
+        selected, _ = QFileDialog.getOpenFileName(
+            self, "Choose dataset", str(Path.home()),
+            "Datasets (*.csv *.json *.jsonl *.ndjson *.txt *.parquet);;All files (*)",
+        )
+        if selected:
+            self.path_edit.setText(selected)
+
+    def inspect(self) -> None:
+        try:
+            result = inspect_dataset(self.path_edit.text())
+            self.preview.setPlainText(json.dumps({
+                "source": str(result.source), "format": result.format,
+                "sample_rows": result.rows_sampled, "total_rows": result.total_rows,
+                "columns": result.columns, "samples": result.samples,
+            }, indent=2, ensure_ascii=False, default=str))
+        except (DatasetImportError, OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Dataset inspection failed", str(exc))
+
+    def start_local_import(self) -> None:
+        source = self.path_edit.text().strip()
+        if not source:
+            QMessageBox.information(self, "Choose a dataset", "Select a dataset file first.")
+            return
+        output_root = self._settings.load_paths().dataset_cache
+        self.preview.setPlainText("Local import queued. You can continue using Model Forge.")
+        self._jobs.submit(
+            f"Import local dataset: {Path(source).name}",
+            lambda cancel, report: import_dataset(source, output_root, cancel, report),
+        )
+
+    def start_hub_import(self) -> None:
+        dataset_id = self.hub_id.text().strip()
+        if not dataset_id:
+            QMessageBox.information(self, "Dataset ID required", "Enter a Hugging Face dataset ID.")
+            return
+        config = self.hub_config.text().strip() or None
+        split = self.hub_split.text().strip() or "train"
+        limit = self.hub_limit.value()
+        output_root = self._settings.load_paths().dataset_cache
+        self.preview.setPlainText("Hugging Face import queued. Streaming starts in the background.")
+        self._jobs.submit(
+            f"Import Hub dataset: {dataset_id} [{split}]",
+            lambda cancel, report: import_hub_dataset(
+                dataset_id, output_root, config, split, limit, cancel, report
+            ),
+        )
+
+    def _on_success(self, job_id: str, result: object) -> None:
+        if hasattr(result, "manifest_path"):
+            self.preview.setPlainText(
+                f"Import complete\nDataset: {result.dataset_id}\nRows: {result.rows_written:,}\n"
+                f"SHA-256: {result.sha256}\nRecords: {result.output_path}\nManifest: {result.manifest_path}"
+            )
+
+    def _on_failure(self, job_id: str, details: str) -> None:
+        self.preview.setPlainText(f"Background job failed\n\n{details}")

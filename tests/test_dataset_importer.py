@@ -1,0 +1,45 @@
+import json
+
+import pytest
+
+from model_forge.datasets.importer import DatasetImportError, import_dataset, inspect_dataset
+
+
+def test_jsonl_preview_and_import_preserve_records(tmp_path):
+    source = tmp_path / "training.jsonl"
+    source.write_text('{"text":"hello"}\n{"text":"world"}\n', encoding="utf-8")
+    preview = inspect_dataset(source)
+    assert preview.total_rows is None
+    assert preview.columns == ("text",)
+
+    result = import_dataset(source, tmp_path / "datasets")
+    assert result.rows_written == 2
+    records = [json.loads(line) for line in result.output_path.read_text(encoding="utf-8").splitlines()]
+    assert records == [{"text": "hello"}, {"text": "world"}]
+    manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
+    assert manifest["sha256"] == result.sha256
+    assert manifest["license"] is None
+
+
+def test_csv_import(tmp_path):
+    source = tmp_path / "data.csv"
+    source.write_text("prompt,response\nhi,hello\n", encoding="utf-8")
+    preview = inspect_dataset(source)
+    assert preview.total_rows == 1
+    result = import_dataset(source, tmp_path / "datasets")
+    assert result.rows_written == 1
+
+
+def test_empty_dataset_is_rejected_and_cleaned(tmp_path):
+    source = tmp_path / "empty.jsonl"
+    source.write_text("\n", encoding="utf-8")
+    with pytest.raises(DatasetImportError):
+        import_dataset(source, tmp_path / "datasets")
+    assert list((tmp_path / "datasets").iterdir()) == []
+
+
+def test_invalid_jsonl_reports_line_number(tmp_path):
+    source = tmp_path / "broken.jsonl"
+    source.write_text('{"ok": true}\nnot-json\n', encoding="utf-8")
+    with pytest.raises(DatasetImportError, match="line 2"):
+        inspect_dataset(source)

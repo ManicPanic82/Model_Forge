@@ -6,8 +6,11 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
 
 from model_forge import __version__
+from model_forge.app.dataset_page import DatasetPage
 from model_forge.app.hardware_page import HardwarePage
+from model_forge.app.jobs_page import JobsPage
 from model_forge.app.settings_page import SettingsPage
+from model_forge.core.jobs import JobManager
 
 
 class MainWindow(QMainWindow):
@@ -19,6 +22,7 @@ class MainWindow(QMainWindow):
         self.resize(1180, 760)
         self.setMinimumSize(900, 600)
 
+        self.job_manager = JobManager(self)
         tabs = QTabWidget()
         tabs.setDocumentMode(True)
         tabs.addTab(self._dashboard_page(), "Dashboard")
@@ -27,10 +31,8 @@ class MainWindow(QMainWindow):
             "Model Studio",
             "Create a model from scratch or select a pretrained base.",
         ), "Model Studio")
-        tabs.addTab(self._placeholder_page(
-            "Dataset Studio",
-            "Import and inspect Hugging Face datasets or local files.",
-        ), "Dataset Studio")
+        tabs.addTab(DatasetPage(self.job_manager), "Dataset Studio")
+        tabs.addTab(JobsPage(self.job_manager), "Jobs")
         tabs.addTab(self._placeholder_page(
             "Training Studio",
             "Configure and launch a reproducible training run.",

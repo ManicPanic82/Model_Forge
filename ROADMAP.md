@@ -21,7 +21,7 @@ This roadmap is the project delivery contract. A phase is complete only when its
 - Establish package layout, configuration, logging and typed domain models.
 - [x] Build the initial PySide6 desktop shell with workflow navigation.\n- [ ] Refine the guided workflow and visual design.
 - Add SQLite metadata storage and migrations.
-- Add background job infrastructure with cancellation and structured events.
+- [x] Add background job infrastructure with cancellation, progress and structured lifecycle events.
 - Add settings for model, dataset, cache, output and temporary directories.
 - Add dependency preflight and diagnostic report.
 
@@ -39,8 +39,11 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 3: Dataset Studio
 
-- Import Hugging Face datasets by repository, configuration and split.
-- Import local JSONL, JSON, CSV, TXT and Parquet where supported by installed dependencies.
+- [ ] Import Hugging Face datasets by repository, configuration and split.
+- [x] Import local JSONL, JSON, CSV and TXT files into a canonical JSONL copy.
+- [x] Support Parquet through the optional Datasets dependency.
+- [x] Record source path, format, import timestamp, row count and SHA-256 provenance manifest.
+- [ ] Add full Hugging Face Hub import and split/configuration selection.
 - Preview samples and identify schemas.
 - Normalise text and conversational records into a canonical internal format.
 - Add deduplication, quality checks, filtering and train/validation/test splitting.
