@@ -19,7 +19,8 @@ class ModelConfig:
     rope_theta: float = 10000.0
     rms_norm_eps: float = 1e-5
     tie_word_embeddings: bool = True
-    dtype: str = "float32"\n    tokenizer_sha256: str | None = None
+    dtype: str = "float32"
+    tokenizer_sha256: str | None = None
 
     @property
     def head_dim(self) -> int:
