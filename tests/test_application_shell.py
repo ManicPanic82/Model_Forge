@@ -12,7 +12,8 @@ def test_main_window_has_expected_workflow_tabs(qtbot):
 
     labels = [tabs.tabText(index) for index in range(tabs.count())]
     assert labels == [
-        "Dashboard",\n        "Hardware",
+        "Dashboard",
+        "Hardware",
         "Model Studio",
         "Dataset Studio",
         "Training Studio",
