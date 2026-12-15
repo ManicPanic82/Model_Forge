@@ -160,10 +160,10 @@ class DatasetPage(QWidget):
             )
         elif hasattr(result, "manifest_path"):
             self.preview.setPlainText(
+            self.path_edit.setText(str(result.output_path))
                 f"Import complete\nDataset: {result.dataset_id}\nRows: {result.rows_written:,}\n"
                 f"SHA-256: {result.sha256}\nRecords: {result.output_path}\nManifest: {result.manifest_path}"
             )
-        if hasattr(result, "manifest_path"):
             self.preview.setPlainText(
                 f"Import complete\nDataset: {result.dataset_id}\nRows: {result.rows_written:,}\n"
                 f"SHA-256: {result.sha256}\nRecords: {result.output_path}\nManifest: {result.manifest_path}"
