@@ -62,6 +62,10 @@ def _execute_training(
         validation_tokens = load_token_stream(validation_path)
     if tokens.numel() and (int(tokens.min()) < 0 or int(tokens.max()) >= config.vocab_size):
         raise ValueError("Token stream contains IDs outside the model vocabulary.")
+    if validation_tokens is not None and validation_tokens.numel() and (
+        int(validation_tokens.min()) < 0 or int(validation_tokens.max()) >= config.vocab_size
+    ):
+        raise ValueError("Validation token stream contains IDs outside the model vocabulary.")
 
     if device_choice == "CUDA":
         if not torch.cuda.is_available():
@@ -82,8 +86,10 @@ def _execute_training(
     model = ForgeDecoderForCausalLM(config)
 
     def on_progress(step: int, metrics: dict) -> None:
-        percent = int(step * 100 / max_steps)
-        report(percent, f"Step {step:,}/{max_steps:,} | loss {metrics['train_loss']:.4f}")
+        update_interval = max(1, max_steps // 100)
+        if step == 1 or step % update_interval == 0 or step == max_steps:
+            percent = int(step * 100 / max_steps)
+            report(percent, f"Step {step:,}/{max_steps:,} | loss {metrics['train_loss']:.4f}")
 
     result = train_scratch_model(
         model, tokens, output_dir, training_config,
@@ -259,13 +265,3 @@ class TrainingPage(QWidget):
             self.report.appendPlainText("\nTraining cancelled. The latest completed step was checkpointed.")
             self._finish_ui()
 
-
-class QLineEditPath(QLabel):
-    """Selectable path display kept deliberately lightweight for the first workflow slice."""
-
-    def text(self) -> str:
-        return self._text
-
-    def setText(self, value: str) -> None:
-        self._text = value
-        super().setText(value)
