@@ -104,6 +104,10 @@ def prepare_dataset(
                         raw = json.loads(line)
                         if not isinstance(raw, dict):
                             raise ValueError("record must be a JSON object")
+                        # Blank text rows are structural separators in corpora
+                        # such as WikiText, not malformed training examples.
+                        if "text" in raw and not str(raw["text"]).strip():
+                            continue
                         normalised = normalise_record(raw)
                         canonical = _canonical_line(normalised)
                         fingerprint_payload = _canonical_line({"messages": normalised["messages"]})
