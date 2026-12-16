@@ -124,7 +124,6 @@ def main() -> int:
     if args.sequence_length > config.max_position_embeddings:
         parser.error("Sequence length exceeds the model context window.")
 
-    properties = torch.cuda.get_device_properties(device)
     report = {
         "device": torch.cuda.get_device_name(device),
         "compute_capability": list(torch.cuda.get_device_capability(device)),
