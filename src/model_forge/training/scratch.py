@@ -314,7 +314,7 @@ def train_scratch_model(
                 config.batch_size * (config.sequence_length - 1)
                 * config.gradient_accumulation_steps
             )
-            metrics: dict[str, float | int | str] = {
+            metrics: dict[str, Any] = {
                 "step": step,
                 "train_loss": last_loss,
                 "step_seconds": step_seconds,
@@ -330,6 +330,10 @@ def train_scratch_model(
                 metrics["gpu_peak_memory_allocated_bytes"] = int(
                     torch.cuda.max_memory_allocated(target_device)
                 )
+                if gpu_monitor is not None:
+                    gpu_snapshot = gpu_monitor.snapshot()
+                    if gpu_snapshot:
+                        metrics["gpu_devices"] = gpu_snapshot
             if validation_tokens is not None and config.eval_interval and (
                 step % config.eval_interval == 0 or step == config.max_steps
             ):
