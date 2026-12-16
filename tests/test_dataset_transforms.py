@@ -47,7 +47,7 @@ def test_bad_ratios_rejected(tmp_path):
 def test_deduplication_can_be_disabled(tmp_path):
     source = tmp_path / "source.jsonl"
     row = {"text": "same document"}
-    source.write_text(json.dumps(row) + "\\n" + json.dumps(row) + "\\n", encoding="utf-8")
+    source.write_text(json.dumps(row) + "\n" + json.dumps(row) + "\n", encoding="utf-8")
     result = prepare_dataset(source, tmp_path / "prepared", deduplicate=False)
     assert result["duplicates_removed"] == 0
     assert sum(result["counts"][key] for key in ("train", "validation", "test")) == 2
