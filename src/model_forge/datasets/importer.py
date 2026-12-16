@@ -142,6 +142,11 @@ def import_dataset(
     progress: Any = None,
 ) -> ImportResult:
     path = Path(source).expanduser().resolve()
+    if path.is_dir():
+        raise DatasetImportError(
+            f"A folder was selected instead of a dataset file: {path}. "
+            "Choose a supported file inside the folder."
+        )
     if not path.is_file():
         raise DatasetImportError(f"Dataset file does not exist: {path}")
     if path.suffix.lower() not in SUPPORTED_SUFFIXES:
