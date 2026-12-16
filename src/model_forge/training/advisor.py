@@ -75,7 +75,11 @@ def load_benchmark_records(paths: str | Path | list[str | Path] | tuple[str | Pa
                     precision=str(case["precision"]).lower(),
                     activation_checkpointing=bool(case["activation_checkpointing"]),
                     tokens_per_second=float(case["median_tokens_per_second"]),
-                    peak_allocated_mib=float(case["median_peak_allocated_mib"]),
+                    peak_allocated_mib=max(
+                        [float(item["peak_allocated_mib"]) for item in case.get("repetitions", [])
+                         if item.get("status") == "completed" and item.get("peak_allocated_mib") is not None]
+                        or [float(case["median_peak_allocated_mib"])]
+                    ),
                     successful_repeats=int(case.get("successful_repeats", 0)),
                     all_losses_finite=bool(case.get("all_losses_finite", False)),
                 )
