@@ -39,7 +39,7 @@ def report(tmp_path):
 
 def test_loads_completed_benchmark_cases(tmp_path):
     metadata, records = load_benchmark_records(report(tmp_path))
-    assert metadata["device"].endswith("1660")
+    assert metadata["reports"][0]["device"].endswith("1660")
     assert len(records) == 2
     assert records[1].activation_checkpointing is True
 
