@@ -101,3 +101,9 @@ def test_preflight_reports_memory_guard():
     )
     assert result["passed"]
     assert result["evidence"] == "preflight_verified"
+
+
+def test_combines_multiple_benchmark_reports(tmp_path):
+    source = report(tmp_path)
+    _, records = load_benchmark_records([source, source])
+    assert len(records) == 4
