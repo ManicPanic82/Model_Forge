@@ -13,6 +13,10 @@ from dataclasses import asdict, dataclass, is_dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+from model_forge.training.precision import (
+    autocast_context, create_grad_scaler, resolve_precision,
+)
+
 try:
     import torch
     from torch import Tensor, nn
@@ -36,6 +40,8 @@ class ScratchTrainingConfig:
     eval_interval: int = 25
     eval_batches: int = 8
     checkpoint_interval: int = 25
+    precision: str = "fp32"
+    activation_checkpointing: bool = False
 
     def validate(self) -> list[str]:
         errors = []
@@ -99,6 +105,7 @@ def evaluate_loss(
     device: torch.device,
     seed: int | None = None,
 ) -> float:
+    scaler = create_grad_scaler(precision, torch_module=torch)
     generator = torch.Generator(device="cpu")
     generator.manual_seed(config.seed + 1 if seed is None else seed)
     was_training = model.training
@@ -177,7 +184,13 @@ def train_scratch_model(
                 int(stream.min()) < 0 or int(stream.max()) >= vocab_size
             ):
                 raise ValueError(f"{name.capitalize()} token stream contains IDs outside model vocabulary.")
+    precision = resolve_precision(config.precision, target_device, torch_module=torch)
     model.to(target_device)
+    if config.activation_checkpointing:
+        enable_checkpointing = getattr(model, "gradient_checkpointing_enable", None)
+        if not callable(enable_checkpointing):
+            raise ValueError("This model does not support activation checkpointing.")
+        enable_checkpointing()
     optimiser = torch.optim.AdamW(
         model.parameters(), lr=config.learning_rate, weight_decay=config.weight_decay
     )
@@ -208,6 +221,8 @@ def train_scratch_model(
             raise ValueError("Resume checkpoint dataset/tokenizer lineage does not match.")
         model.load_state_dict(checkpoint["model"])
         optimiser.load_state_dict(checkpoint["optimiser"])
+        if scaler is not None and checkpoint.get("scaler") is not None:
+            scaler.load_state_dict(checkpoint["scaler"])
         start_step = int(checkpoint["step"])
         generator.set_state(checkpoint["batch_generator_state"].cpu())
         torch.set_rng_state(checkpoint["torch_rng_state"].cpu())
@@ -239,6 +254,7 @@ def train_scratch_model(
             "run_metadata": run_metadata,
             "model": model.state_dict(),
             "optimiser": optimiser.state_dict(),
+            "scaler": scaler.state_dict() if scaler is not None else None,
             "batch_generator_state": generator.get_state(),
             "torch_rng_state": torch.get_rng_state(),
             "cuda_rng_state": torch.cuda.get_rng_state_all() if target_device.type == "cuda" else None,
@@ -266,13 +282,24 @@ def train_scratch_model(
             batch = _sample_batch(
                 train_tokens, config.batch_size, config.sequence_length, generator, target_device
             )
-            result = model(batch, labels=batch)
+            with autocast_context(precision, target_device, torch_module=torch):
+                result = model(batch, labels=batch)
             if result.loss is None:
                 raise RuntimeError("Model did not return a loss for labelled training.")
-            (result.loss / config.gradient_accumulation_steps).backward()
+            scaled_loss = result.loss / config.gradient_accumulation_steps
+            if scaler is not None:
+                scaler.scale(scaled_loss).backward()
+            else:
+                scaled_loss.backward()
             accumulated_loss += float(result.loss.detach().cpu())
+        if scaler is not None:
+            scaler.unscale_(optimiser)
         grad_norm = nn.utils.clip_grad_norm_(model.parameters(), config.max_grad_norm)
-        optimiser.step()
+        if scaler is not None:
+            scaler.step(optimiser)
+            scaler.update()
+        else:
+            optimiser.step()
         if target_device.type == "cuda":
             torch.cuda.synchronize(target_device)
         step_seconds = max(time.perf_counter() - step_started, 1e-9)
@@ -289,6 +316,8 @@ def train_scratch_model(
             "tokens_per_second": tokens_per_step / step_seconds,
             "gradient_norm": float(grad_norm.detach().cpu()),
             "learning_rate": float(optimiser.param_groups[0]["lr"]),
+            "precision": precision.selected,
+            "activation_checkpointing": int(config.activation_checkpointing),
         }
         if target_device.type == "cuda":
             metrics["gpu_memory_allocated_bytes"] = int(torch.cuda.memory_allocated(target_device))
