@@ -84,10 +84,13 @@ This roadmap is the project delivery contract. A phase is complete only when its
 - [x] Add hardware-gated FP16/BF16 selection, FP16 gradient scaling, and opt-in decoder activation checkpointing.
 - [x] Add atomic checkpoint save/resume with optimizer and RNG state.
 - [x] Add a CPU smoke-training and checkpoint-resume test suite.
-- [x] Add a repeatable precision/activation-checkpointing workload-matrix benchmark harness with resumable JSON results and OOM/unsupported-case recording.\n- [x] Capture an initial GTX 1660 FP32/FP16 baseline (9.26M parameters, batch 2, sequence 128); FP16 was approximately 7.2% slower with negligible peak-allocation reduction in this small workload.\n- [ ] Run the expanded workload matrix on the target GTX 1660 and use measured results to define hardware-specific defaults.
+- [x] Add a repeatable precision/activation-checkpointing workload-matrix benchmark harness with resumable JSON results and OOM/unsupported-case recording.\n- [x] Capture an initial GTX 1660 FP32/FP16 baseline (9.26M parameters, batch 2, sequence 128); FP16 was approximately 7.2% slower with negligible peak-allocation reduction in this small workload.\n- [x] Run expanded 9M/25M/50M workload matrices on the target GTX 1660, including 4096-token confirmation runs.
+- [x] Add an evidence-based Training Advisor that selects the fastest exact-match measured configuration subject to a live VRAM safety reserve.
+- [x] Add a disposable forward/backward/optimizer preflight before scratch training (enabled by default), with measured peak-memory reporting and actionable OOM guidance.
+- [ ] Expand advisor evidence across more model shapes, contexts and GPU devices; validate recommendations against longer real-dataset training runs.
 - [x] Connect scratch training to Training Studio.
 - [x] Connect live training metrics and job events to Live Timeline.
-- [x] Add per-step throughput, elapsed time, ETA, gradient norm and CUDA allocated/peak-memory telemetry to the Live Timeline. GPU utilisation polling is implemented; deeper operator profiling remains open.
+- [x] Add per-step throughput, elapsed time, ETA, gradient norm and CUDA allocated/peak-memory telemetry to the Live Timeline. GPU utilisation polling is implemented. A benchmark-history reader and Training Advisor distinguish measured configurations from static estimates; scratch runs now perform a disposable runtime preflight by default. Deeper operator profiling remains open.
 
 **Acceptance:** deterministic smoke test overfits a tiny dataset; loss and checkpoints are recorded; interrupted training resumes; CPU test path works; GPU test is optional and hardware-gated.
 
