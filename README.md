@@ -111,7 +111,10 @@ not marked safe to launch.
 
 Training Studio runs a disposable synthetic forward/backward/optimizer step by
 default before the actual scratch-training run. It reports measured peak allocated
-memory and blocks the real run if the preflight fails or exceeds the safety guard.
+memory and blocks the real run if no safe fallback passes. It first retries with activation
+checkpointing enabled and then progressively smaller micro-batches, applying the
+first configuration that passes. The selected fallback is reported and copied
+back into Training Studio before the real run starts.
 The disposable model is discarded and the random seed is reset before actual model
 initialisation, so the preflight does not alter the run's initial weights or
 checkpoint lineage.
