@@ -270,6 +270,24 @@ class TrainingPage(QWidget):
         if path:
             field.setText(path)
 
+    def apply_recommendation(self, recommendation: dict) -> None:
+        """Apply an exact measured advisor result without starting a job."""
+        self.batch.setValue(int(recommendation["batch_size"]))
+        self.sequence.setValue(int(recommendation["sequence_length"]))
+        precision = str(recommendation["precision"]).lower()
+        precision_label = {"fp32": "FP32 (safe)", "fp16": "FP16 (CUDA)", "bf16": "BF16 (CUDA)"}.get(precision)
+        if precision_label:
+            index = self.precision.findText(precision_label)
+            if index >= 0:
+                self.precision.setCurrentIndex(index)
+        self.activation_checkpointing.setChecked(
+            bool(recommendation["activation_checkpointing"])
+        )
+        self.report.appendPlainText(
+            "Applied measured Training Advisor settings. Review the inputs and "
+            "token streams, then start training when ready."
+        )
+
     def start_training(self) -> None:
         config_path = self.config_path.text()
         token_path = self.token_path.text()
