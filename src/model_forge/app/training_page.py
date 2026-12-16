@@ -117,8 +117,56 @@ def _execute_training(
     )
     preflight_result = None
     if run_preflight:
+        from dataclasses import replace
+
         report(0, "Running disposable one-step training preflight...")
-        preflight_result = run_scratch_preflight(config, training_config, str(device))
+        candidates = [training_config]
+        if not training_config.activation_checkpointing:
+            candidates.append(replace(training_config, activation_checkpointing=True))
+        for candidate_batch in range(training_config.batch_size - 1, 0, -1):
+            candidates.append(replace(
+                training_config,
+                batch_size=candidate_batch,
+                activation_checkpointing=True,
+            ))
+        seen = set()
+        last_preflight_error = None
+        for candidate in candidates:
+            key = (candidate.batch_size, candidate.activation_checkpointing)
+            if key in seen:
+                continue
+            seen.add(key)
+            try:
+                preflight_result = run_scratch_preflight(config, candidate, str(device))
+                if candidate != training_config:
+                    training_config = candidate
+                    report(0, "PREFLIGHT_CONFIG " + json.dumps({
+                        "config_path": config_path,
+                        "batch_size": candidate.batch_size,
+                        "sequence_length": candidate.sequence_length,
+                        "precision": candidate.precision,
+                        "activation_checkpointing": candidate.activation_checkpointing,
+                    }, sort_keys=True))
+                    report(
+                        0,
+                        f"Preflight selected a safer fallback: batch {candidate.batch_size}, "
+                        f"activation checkpointing {'ON' if candidate.activation_checkpointing else 'OFF'}.",
+                    )
+                break
+            except RuntimeError as exc:
+                if "out of memory" not in str(exc).lower() and "preflight" not in str(exc).lower():
+                    raise
+                last_preflight_error = exc
+                report(
+                    0,
+                    f"Preflight rejected batch {candidate.batch_size} / checkpointing "
+                    f"{'ON' if candidate.activation_checkpointing else 'OFF'}: {exc}",
+                )
+        else:
+            raise RuntimeError(
+                "No tested fallback configuration passed the runtime preflight. "
+                + str(last_preflight_error or "No viable candidate remained.")
+            )
         report(0, "Preflight passed: " + preflight_result.get("rationale", ""))
 
     # Reset RNG after the disposable preflight to preserve reproducible model initialisation.
@@ -325,6 +373,14 @@ class TrainingPage(QWidget):
     def _on_progress(self, job_id: str, percent: int, message: str) -> None:
         if job_id != self._job_id:
             return
+        if message.startswith("PREFLIGHT_CONFIG "):
+            import json
+            try:
+                self.apply_recommendation(json.loads(message[len("PREFLIGHT_CONFIG "):]))
+                self.report.appendPlainText("Applied the safer preflight configuration to Training Studio.")
+                return
+            except (TypeError, ValueError, KeyError):
+                pass
         if message.startswith("METRICS "):
             import json
             try:
