@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import (
     QCheckBox, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
-    QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget,
+    QPushButton, QPlainTextEdit, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
 )
 
 from model_forge.core.jobs import JobManager
@@ -22,7 +22,12 @@ class DatasetPage(QWidget):
         super().__init__()
         self._jobs = jobs
         self._settings = settings or SettingsStore()
-        layout = QVBoxLayout(self)
+        outer_layout = QVBoxLayout(self)
+        outer_layout.setContentsMargins(0, 0, 0, 0)
+        scroll_area = QScrollArea()
+        scroll_area.setWidgetResizable(True)
+        content = QWidget()
+        layout = QVBoxLayout(content)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(10)
 
@@ -117,6 +122,8 @@ class DatasetPage(QWidget):
         layout.addLayout(hub_form)
         layout.addWidget(hub_import)
         layout.addWidget(self.preview, 1)
+        scroll_area.setWidget(content)
+        outer_layout.addWidget(scroll_area)
         self._jobs.job_succeeded.connect(self._on_success)
         self._jobs.job_failed.connect(self._on_failure)
 
