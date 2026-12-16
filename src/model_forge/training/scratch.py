@@ -252,6 +252,7 @@ def train_scratch_model(
     last_completed_step = start_step
     if target_device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(target_device)
+    run_started = time.perf_counter()
     for step in range(start_step + 1, config.max_steps + 1):
         if cancel_event is not None and cancel_event.is_set():
             cancelled = True
@@ -278,7 +279,8 @@ def train_scratch_model(
         last_completed_step = step
         last_loss = accumulated_loss / config.gradient_accumulation_steps
         tokens_per_step = (
-            config.batch_size * config.sequence_length * config.gradient_accumulation_steps
+            config.batch_size * (config.sequence_length - 1)
+            * config.gradient_accumulation_steps
         )
         metrics: dict[str, float | int] = {
             "step": step,
@@ -300,6 +302,11 @@ def train_scratch_model(
             metrics["validation_loss"] = evaluate_loss(
                 model, validation_tokens, config, target_device, seed=config.seed + step
             )
+        elapsed_seconds = max(time.perf_counter() - run_started, 0.0)
+        completed_this_run = step - start_step
+        average_wall_step = elapsed_seconds / max(1, completed_this_run)
+        metrics["elapsed_seconds"] = elapsed_seconds
+        metrics["eta_seconds"] = max(0, config.max_steps - step) * average_wall_step
         history.append(metrics)
         with metrics_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(metrics, sort_keys=True) + "\n")
