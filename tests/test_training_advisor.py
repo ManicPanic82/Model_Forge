@@ -49,7 +49,7 @@ def report(tmp_path):
                 ],
             },
             {
-                "status": "completed", "parameters": 50_000_000,
+                "status": "completed", "model_size": "50m", "parameters": 50_000_000,
                 "sequence_length": 4096, "batch_size": 2, "precision": "fp32",
                 "activation_checkpointing": True,
                 "median_tokens_per_second": 3408.08,
