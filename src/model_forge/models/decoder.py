@@ -13,6 +13,7 @@ try:
     import torch
     from torch import Tensor, nn
     from torch.nn import functional as F
+from torch.utils.checkpoint import checkpoint
 except ImportError as exc:  # pragma: no cover - depends on optional installation
     raise ImportError(
         "The Forge decoder requires PyTorch. Install Model Forge with the "
@@ -201,7 +202,7 @@ class ForgeDecoderForCausalLM(nn.Module):
         hidden = self.embed_tokens(input_ids)
         for layer in self.layers:
             if self.training and self.gradient_checkpointing and torch.is_grad_enabled():
-                hidden = torch.utils.checkpoint.checkpoint(layer, hidden, use_reentrant=False)
+                hidden = checkpoint(layer, hidden, use_reentrant=False)
             else:
                 hidden = layer(hidden)
         hidden = self.norm(hidden)
