@@ -38,7 +38,7 @@ MODEL_PRESETS = {
     "50m": ModelConfig(
         vocab_size=8192, hidden_size=640, num_hidden_layers=10,
         num_attention_heads=10, num_key_value_heads=2,
-        intermediate_size=1792, max_position_embeddings=2048,
+        intermediate_size=1792, max_position_embeddings=4096,
     ),
 }
 
@@ -215,8 +215,8 @@ def main() -> int:
         checkpoint_modes = _parse_csv(args.checkpointing, {"off", "on"})
     except (ValueError, argparse.ArgumentTypeError) as exc:
         parser.error(str(exc))
-    if any(v < 128 or v > 2048 for v in lengths):
-        parser.error("Sequence lengths must be between 128 and 2048.")
+    if any(v < 128 or v > 4096 for v in lengths):
+        parser.error("Sequence lengths must be between 128 and 4096.")
     if any(v < 1 or v > 16 for v in batches):
         parser.error("Batch sizes must be between 1 and 16.")
 
