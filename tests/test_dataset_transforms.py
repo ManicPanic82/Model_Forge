@@ -53,3 +53,20 @@ def test_deduplication_can_be_disabled(tmp_path):
     assert sum(result["counts"][key] for key in ("train", "validation", "test")) == 2
     manifest = json.loads((result["output_dir"] / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["deduplication"]["enabled"] is False
+
+
+def test_blank_text_rows_are_skipped_as_corpus_separators(tmp_path):
+    source = tmp_path / "wikitext-like.jsonl"
+    rows = [
+        {"text": "First article."},
+        {"text": ""},
+        {"text": "   "},
+        {"text": "Second article."},
+    ]
+    source.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+    result = prepare_dataset(source, tmp_path / "prepared", deduplicate=False)
+    assert result["counts"]["invalid"] == 0
+    assert sum(result["counts"][key] for key in ("train", "validation", "test")) == 2
+    manifest = json.loads((result["output_dir"] / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["source_records"] == 4
+    assert manifest["unique_valid_records"] == 2
