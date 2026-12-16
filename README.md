@@ -72,3 +72,24 @@ The optional training, dataset and tokenizer dependencies are deliberately not i
 ## Guiding rule
 
 Every feature must earn its place by improving model quality, workflow clarity, reproducibility or deployment reliability. Avoid unnecessary dependencies and avoid building a second implementation of an optimisation that a mature backend already provides.
+
+
+### GPU telemetry and precision benchmarking
+
+On CUDA training runs, Model Forge optionally polls `nvidia-smi` on a background
+thread (once per second). The Live Optimisation Timeline reports visible GPUs
+by UUID with utilisation, temperature, power and memory where the driver
+provides those fields. Telemetry is best-effort and never blocks training;
+it does not assume that CUDA device indices match NVIDIA-SMI ordering.
+
+For a controlled FP32 versus FP16 comparison on a CUDA device, install the
+training extra and run:
+
+```powershell
+python scripts/benchmark_precision.py --device cuda:0 --steps 30 --warmup 5
+```
+
+The benchmark uses the same model configuration, seed, batch and sequence
+length for both runs and reports throughput, peak allocated VRAM and final
+loss. Use an FP32 architecture config. It does not automatically change the
+training default: compare results on the target GPU before choosing a mode.
