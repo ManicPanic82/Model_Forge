@@ -11,7 +11,7 @@ def tiny_model():
     return ForgeDecoderForCausalLM(ModelConfig(
         vocab_size=512, hidden_size=64, num_hidden_layers=1,
         num_attention_heads=4, num_key_value_heads=2,
-        intermediate_size=128, max_position_embeddings=32,
+        intermediate_size=128, max_position_embeddings=128,
     ))
 
 
