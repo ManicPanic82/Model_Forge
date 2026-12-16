@@ -60,8 +60,7 @@ jobs:
       - name: Install tokenizer test dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install tokenizers
-          python -m pip install -e ".[dev]"
+          python -m pip install -e ".[dev,tokenizer]"
       - name: Run tokenizer and token-stream integration tests
         env:
           QT_QPA_PLATFORM: offscreen
