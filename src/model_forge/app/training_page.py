@@ -122,11 +122,11 @@ def _execute_training(
     }
 
     def on_progress(step: int, metrics: dict) -> None:
-        update_interval = max(1, max_steps // 100)
-        if step == 1 or step % update_interval == 0 or step == max_steps:
-            percent = int(step * 100 / max_steps)
-            payload = {"step": step, "total_steps": max_steps, **metrics}
-            report(percent, "METRICS " + json.dumps(payload, sort_keys=True))
+        # Emit every completed step so the Live Timeline receives real, evenly
+        # sampled telemetry rather than sparse UI-only progress snapshots.
+        percent = int(step * 100 / max_steps)
+        payload = {"step": step, "total_steps": max_steps, **metrics}
+        report(percent, "METRICS " + json.dumps(payload, sort_keys=True))
 
     result = train_scratch_model(
         model, tokens, output_dir, training_config,
