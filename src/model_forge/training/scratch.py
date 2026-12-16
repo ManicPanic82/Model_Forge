@@ -105,7 +105,6 @@ def evaluate_loss(
     device: torch.device,
     seed: int | None = None,
 ) -> float:
-    scaler = create_grad_scaler(precision, torch_module=torch)
     generator = torch.Generator(device="cpu")
     generator.manual_seed(config.seed + 1 if seed is None else seed)
     was_training = model.training
@@ -185,6 +184,7 @@ def train_scratch_model(
             ):
                 raise ValueError(f"{name.capitalize()} token stream contains IDs outside model vocabulary.")
     precision = resolve_precision(config.precision, target_device, torch_module=torch)
+    scaler = create_grad_scaler(precision, torch_module=torch)
     model.to(target_device)
     if config.activation_checkpointing:
         enable_checkpointing = getattr(model, "gradient_checkpointing_enable", None)
