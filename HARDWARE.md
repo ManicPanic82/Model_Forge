@@ -74,8 +74,10 @@ Scratch Training Studio runs a disposable synthetic forward/backward/optimizer
 step by default before a real run. The preflight measures the requested model,
 context, batch, precision and activation-checkpointing path. It does not write
 the user's model checkpoint; the random seed is reset before actual model
-initialisation. A failed preflight blocks the real run and suggests reducing
-batch/context, enabling checkpointing or freeing GPU memory.
+initialisation. If the requested shape fails, the preflight retries with activation checkpointing
+and progressively smaller micro-batches. The first passing fallback is applied to
+Training Studio and reported; if none passes, the real run is blocked with
+recommendations to reduce context or free GPU memory.
 
 ## Device policy
 
