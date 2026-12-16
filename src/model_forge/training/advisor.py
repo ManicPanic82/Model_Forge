@@ -41,6 +41,7 @@ class TrainingRecommendation:
     tokens_per_second: float | None
     peak_allocated_mib: float | None
     safety_reserve_mib: float | None
+    static_training_floor_mib: float | None
     rationale: str
     alternatives: tuple[dict[str, Any], ...] = ()
 
@@ -95,6 +96,7 @@ def recommend_training(
     model_parameters: int,
     sequence_length: int,
     precision: str = "fp32",
+    model_dtype: str = "float32",
     free_memory_mib: float | None = None,
     total_memory_mib: float | None = None,
 ) -> TrainingRecommendation:
@@ -108,6 +110,12 @@ def recommend_training(
         raise ValueError("Model parameter count and sequence length must be positive.")
     requested_precision = precision.strip().lower()
     reserve = max(512.0, (total_memory_mib or 0.0) * 0.10)
+    if model_dtype not in {"float32", "float16", "bfloat16"}:
+        raise ValueError(f"Unsupported model dtype for memory estimate: {model_dtype}")
+    # Weights + gradients + Adam moments + optional FP32 master weights.
+    # This is a static lower bound and deliberately excludes activations/workspaces.
+    bytes_per_parameter = 16 if model_dtype in {"float16", "bfloat16"} else 16
+    static_floor = model_parameters * bytes_per_parameter / (1024 ** 2)
     same_hardware = [
         item for item in records
         if item.device_name.casefold() == device_name.casefold()
@@ -141,6 +149,7 @@ def recommend_training(
             tokens_per_second=best.tokens_per_second,
             peak_allocated_mib=best.peak_allocated_mib,
             safety_reserve_mib=reserve,
+            static_training_floor_mib=static_floor,
             rationale=(
                 f"Selected the fastest exact-match measured case with finite loss. "
                 f"Observed peak allocation {best.peak_allocated_mib:.0f} MiB plus "
@@ -176,6 +185,7 @@ def recommend_training(
             tokens_per_second=fastest.tokens_per_second,
             peak_allocated_mib=fastest.peak_allocated_mib,
             safety_reserve_mib=reserve,
+            static_training_floor_mib=static_floor,
             rationale=reason,
             alternatives=tuple({
                 "batch_size": item.batch_size,
@@ -205,7 +215,9 @@ def recommend_training(
         tokens_per_second=None,
         peak_allocated_mib=None,
         safety_reserve_mib=reserve,
-        rationale=reason + " Run a targeted workload benchmark and a runtime preflight.",
+        static_training_floor_mib=static_floor,
+        rationale=(reason + f" Static training-state floor is approximately {static_floor:.0f} MiB, "
+                   "excluding activations, workspaces and allocator overhead.") + " Run a targeted workload benchmark and a runtime preflight.",
     )
 
 
