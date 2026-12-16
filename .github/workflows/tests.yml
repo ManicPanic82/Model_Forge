@@ -47,7 +47,7 @@ jobs:
       - name: Run decoder, token-stream and scratch-training tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest tests/test_decoder.py tests/test_token_stream.py tests/test_scratch_training.py
+        run: python -m pytest tests/test_decoder.py tests/test_token_stream.py tests/test_scratch_training.py tests/test_training_preflight.py
 
   tokenizer-integration:
     runs-on: windows-latest
