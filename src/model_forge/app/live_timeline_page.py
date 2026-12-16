@@ -1,18 +1,15 @@
-"""Live view of real scratch-training progress and loss history."""
+"""Live view of measured scratch-training metrics and optimisation events."""
 from __future__ import annotations
 
-import re
+import json
 
 from PySide6.QtWidgets import (
-    QFormLayout, QGroupBox, QHBoxLayout, QLabel, QPlainTextEdit,
-    QProgressBar, QVBoxLayout, QWidget,
+    QGroupBox, QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar,
+    QVBoxLayout, QWidget,
 )
 
 from model_forge.app.loss_chart import LossChart
 from model_forge.core.jobs import JobManager
-
-
-_STEP_RE = re.compile(r"Step\s+(\d+)/(\d+)\s+\|\s+loss\s+([0-9.eE+-]+)")
 
 
 class LiveTimelinePage(QWidget):
@@ -20,16 +17,19 @@ class LiveTimelinePage(QWidget):
         super().__init__()
         self._active_job_id: str | None = None
         self._training_losses: list[float] = []
+        self._training_steps: list[int] = []
         self._validation_losses: list[float] = []
+        self._validation_steps: list[int] = []
+        self._step_durations: list[float] = []
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(12)
+        layout.setSpacing(10)
         heading = QLabel("Live Optimisation Timeline")
         heading.setStyleSheet("font-size: 22px; font-weight: 600;")
         intro = QLabel(
-            "A live record of actual training events. Loss curves are populated from "
-            "the training engine, not simulated or estimated."
+            "Live measurements from the training engine: loss, throughput, gradient "
+            "norm and CUDA memory. Validation points are plotted at their actual steps."
         )
         intro.setWordWrap(True)
 
@@ -37,18 +37,30 @@ class LiveTimelinePage(QWidget):
         self.step = QLabel("Step: 0 / 0")
         self.loss = QLabel("Training loss: --")
         self.validation = QLabel("Validation loss: --")
-        for label in (self.state, self.step, self.loss, self.validation):
+        self.throughput = QLabel("Throughput: --")
+        self.elapsed = QLabel("Elapsed: --")
+        self.eta = QLabel("ETA: --")
+        self.gradient = QLabel("Gradient norm: --")
+        self.gpu_memory = QLabel("GPU memory: --")
+        self.peak_memory = QLabel("Peak GPU memory: --")
+        labels = (
+            self.state, self.step, self.loss, self.validation, self.throughput,
+            self.elapsed, self.eta, self.gradient, self.gpu_memory, self.peak_memory,
+        )
+        for label in labels:
             label.setStyleSheet("font-weight: 600;")
-        stats = QHBoxLayout()
-        for label in (self.state, self.step, self.loss, self.validation):
-            stats.addWidget(label, 1)
+        for group in (labels[1:5], labels[5:9], labels[9:]):
+            row = QHBoxLayout()
+            for label in group:
+                row.addWidget(label, 1)
+            layout.addLayout(row)
 
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
         self.chart = LossChart()
-        self.chart_group = QGroupBox("Training and validation loss")
-        chart_layout = QVBoxLayout(self.chart_group)
+        chart_group = QGroupBox("Training and validation loss")
+        chart_layout = QVBoxLayout(chart_group)
         chart_layout.addWidget(self.chart)
 
         self.events = QPlainTextEdit()
@@ -61,9 +73,9 @@ class LiveTimelinePage(QWidget):
 
         layout.addWidget(heading)
         layout.addWidget(intro)
-        layout.addLayout(stats)
+        layout.addWidget(self.state)
         layout.addWidget(self.progress)
-        layout.addWidget(self.chart_group, 2)
+        layout.addWidget(chart_group, 2)
         layout.addWidget(events_group, 1)
 
         jobs.job_started.connect(self._on_started)
@@ -72,51 +84,106 @@ class LiveTimelinePage(QWidget):
         jobs.job_failed.connect(self._on_failure)
         jobs.job_cancelled.connect(self._on_cancelled)
 
+    @staticmethod
+    def _format_duration(seconds: float) -> str:
+        seconds = max(0, int(seconds))
+        hours, remainder = divmod(seconds, 3600)
+        minutes, seconds = divmod(remainder, 60)
+        return f"{hours:d}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
+
+    def _refresh_chart(self) -> None:
+        self.chart.set_series(
+            self._training_losses, self._validation_losses,
+            self._training_steps, self._validation_steps,
+        )
+
     def _on_started(self, job_id: str, name: str) -> None:
         if not name.startswith("Scratch training:"):
             return
         self._active_job_id = job_id
         self._training_losses = []
+        self._training_steps = []
         self._validation_losses = []
+        self._validation_steps = []
+        self._step_durations = []
         self.progress.setValue(0)
         self.step.setText("Step: 0 / 0")
         self.loss.setText("Training loss: --")
         self.validation.setText("Validation loss: --")
-        self.chart.set_series([], [])
+        self.throughput.setText("Throughput: --")
+        self.elapsed.setText("Elapsed: 00:00")
+        self.eta.setText("ETA: --")
+        self.gradient.setText("Gradient norm: --")
+        self.gpu_memory.setText("GPU memory: --")
+        self.peak_memory.setText("Peak GPU memory: --")
+        self._refresh_chart()
         self.state.setText(f"Running: {name}")
         self.events.appendPlainText(f"RUN STARTED | {name}")
 
     def _on_progress(self, job_id: str, percent: int, message: str) -> None:
         if job_id != self._active_job_id:
             return
-        match = _STEP_RE.search(message)
-        if match:
-            step, total, loss = int(match.group(1)), int(match.group(2)), float(match.group(3))
-            self.step.setText(f"Step: {step:,} / {total:,}")
-            self.loss.setText(f"Training loss: {loss:.4f}")
-            self._training_losses.append(loss)
-            self.progress.setValue(percent)
-            self.events.appendPlainText(f"STEP {step:,}/{total:,} | TRAIN LOSS {loss:.5f}")
-            validation_match = re.search(r"validation loss\s+([0-9.eE+-]+)", message, re.IGNORECASE)
-            if validation_match:
-                value = float(validation_match.group(1))
-                self._validation_losses.append(value)
-                self.validation.setText(f"Validation loss: {value:.4f}")
-                self.events.appendPlainText(f"VALIDATION | LOSS {value:.5f}")
-            self.chart.set_series(self._training_losses, self._validation_losses)
-        elif message:
-            self.events.appendPlainText(message)
+        self.progress.setValue(percent)
+        if not message.startswith("METRICS "):
+            if message:
+                self.events.appendPlainText(message)
+            return
+        try:
+            metrics = json.loads(message[8:])
+            step, total = int(metrics["step"]), int(metrics["total_steps"])
+            loss = float(metrics["train_loss"])
+        except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+            self.events.appendPlainText("Ignored malformed structured training metrics.")
+            return
+
+        self.step.setText(f"Step: {step:,} / {total:,}")
+        self.loss.setText(f"Training loss: {loss:.4f}")
+        self._training_steps.append(step)
+        self._training_losses.append(loss)
+        if "validation_loss" in metrics:
+            value = float(metrics["validation_loss"])
+            self.validation.setText(f"Validation loss: {value:.4f}")
+            self._validation_steps.append(step)
+            self._validation_losses.append(value)
+
+        duration = float(metrics.get("step_seconds", 0.0))
+        if duration > 0:
+            self._step_durations.append(duration)
+        elapsed = sum(self._step_durations)
+        self.elapsed.setText(f"Elapsed: {self._format_duration(elapsed)}")
+        average = elapsed / len(self._step_durations) if self._step_durations else 0.0
+        remaining = max(0, total - step) * average
+        self.eta.setText(f"ETA: {self._format_duration(remaining)}" if average else "ETA: --")
+
+        if "tokens_per_second" in metrics:
+            self.throughput.setText(f"Throughput: {float(metrics['tokens_per_second']):,.1f} tok/s")
+        if "gradient_norm" in metrics:
+            self.gradient.setText(f"Gradient norm: {float(metrics['gradient_norm']):.4f}")
+        if "gpu_memory_allocated_bytes" in metrics:
+            allocated = metrics["gpu_memory_allocated_bytes"] / (1024 ** 3)
+            self.gpu_memory.setText(f"GPU memory: {allocated:.2f} GiB allocated")
+            peak = metrics.get("gpu_peak_memory_allocated_bytes", 0) / (1024 ** 3)
+            self.peak_memory.setText(f"Peak GPU memory: {peak:.2f} GiB")
+        self._refresh_chart()
+        event = (
+            f"STEP {step:,}/{total:,} | LOSS {loss:.5f} | "
+            f"{float(metrics.get('tokens_per_second', 0)):.1f} TOK/S"
+        )
+        if "validation_loss" in metrics:
+            event += f" | VAL {float(metrics['validation_loss']):.5f}"
+        self.events.appendPlainText(event)
 
     def _on_success(self, job_id: str, result: object) -> None:
         if job_id != self._active_job_id or not isinstance(result, dict):
             return
         history = result.get("history", [])
-        train = [row["train_loss"] for row in history if "train_loss" in row]
-        validation = [row["validation_loss"] for row in history if "validation_loss" in row]
-        if train:
-            self._training_losses = [float(value) for value in train]
-            self._validation_losses = [float(value) for value in validation]
-            self.chart.set_series(self._training_losses, self._validation_losses)
+        if history:
+            self._training_steps = [int(row["step"]) for row in history if "train_loss" in row]
+            self._training_losses = [float(row["train_loss"]) for row in history if "train_loss" in row]
+            validation_rows = [row for row in history if "validation_loss" in row]
+            self._validation_steps = [int(row["step"]) for row in validation_rows]
+            self._validation_losses = [float(row["validation_loss"]) for row in validation_rows]
+            self._refresh_chart()
         self.progress.setValue(100 if result.get("status") == "completed" else self.progress.value())
         self.state.setText(f"Run {result.get('status', 'finished')}")
         self.events.appendPlainText(
