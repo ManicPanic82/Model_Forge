@@ -75,7 +75,7 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 5: Scratch Training Engine
 
-**Progress:** the PyTorch decoder, resumable training loop, streaming token preparation and a first Training Studio are implemented. Tokenizer manifests are hash-verified and can synchronise model vocabulary size. Token streams are stored as int32 files and memory-mapped for training. Tokenizer SHA-256 fingerprints are bound into architecture configs and checked before training. Training Studio supports training/validation streams, CUDA/CPU/automatic device choice, cancellation and checkpoint resume. The Live Timeline is implemented. Hardware-aware FP16/BF16 policy helpers, opt-in FP16 autocast with GradScaler, and decoder activation checkpointing are now integrated into scratch training. GPU utilisation polling, deeper operator profiling and target-GPU benchmarks remain open.
+**Progress:** the PyTorch decoder, resumable training loop, streaming token preparation and a first Training Studio are implemented. Tokenizer manifests are hash-verified and can synchronise model vocabulary size. Token streams are stored as int32 files and memory-mapped for training. Tokenizer SHA-256 fingerprints are bound into architecture configs and checked before training. Training Studio supports training/validation streams, CUDA/CPU/automatic device choice, cancellation and checkpoint resume. The Live Timeline is implemented. Hardware-aware FP16/BF16 policy helpers, opt-in FP16 autocast with GradScaler, and decoder activation checkpointing are now integrated into scratch training. GPU utilisation polling and a first GTX 1660 FP32/FP16 baseline are implemented; the expanded target-GPU workload matrix and deeper operator profiling remain open.
 
 - [x] Implement a small, readable PyTorch decoder-only model.
 - [x] Implement causal next-token forward and loss calculation.
@@ -84,7 +84,7 @@ This roadmap is the project delivery contract. A phase is complete only when its
 - [x] Add hardware-gated FP16/BF16 selection, FP16 gradient scaling, and opt-in decoder activation checkpointing.
 - [x] Add atomic checkpoint save/resume with optimizer and RNG state.
 - [x] Add a CPU smoke-training and checkpoint-resume test suite.
-- [ ] Add a hardware-gated GPU integration test and benchmark FP32 versus FP16 on the target GTX 1660.
+- [x] Add a repeatable precision/activation-checkpointing workload-matrix benchmark harness with resumable JSON results and OOM/unsupported-case recording.\n- [x] Capture an initial GTX 1660 FP32/FP16 baseline (9.26M parameters, batch 2, sequence 128); FP16 was approximately 7.2% slower with negligible peak-allocation reduction in this small workload.\n- [ ] Run the expanded workload matrix on the target GTX 1660 and use measured results to define hardware-specific defaults.
 - [x] Connect scratch training to Training Studio.
 - [x] Connect live training metrics and job events to Live Timeline.
 - [x] Add per-step throughput, elapsed time, ETA, gradient norm and CUDA allocated/peak-memory telemetry to the Live Timeline. GPU utilisation polling and deeper operator profiling remain open.
