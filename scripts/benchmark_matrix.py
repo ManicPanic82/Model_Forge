@@ -213,7 +213,7 @@ def main() -> int:
         batches = [int(v) for v in _parse_csv(args.batch_sizes)]
         precisions = _parse_csv(args.precisions, {"fp32", "fp16"})
         checkpoint_modes = _parse_csv(args.checkpointing, {"off", "on"})
-    except ValueError as exc:
+    except (ValueError, argparse.ArgumentTypeError) as exc:
         parser.error(str(exc))
     if any(v < 128 or v > 2048 for v in lengths):
         parser.error("Sequence lengths must be between 128 and 2048.")
