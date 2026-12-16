@@ -87,7 +87,7 @@ This roadmap is the project delivery contract. A phase is complete only when its
 - [ ] Add a hardware-gated GPU integration test.
 - [x] Connect scratch training to Training Studio.
 - [x] Connect live training metrics and job events to Live Timeline.
-- [ ] Add hardware telemetry and richer optimisation-step profiling.
+- [x] Add per-step throughput, elapsed time, ETA, gradient norm and CUDA allocated/peak-memory telemetry to the Live Timeline. GPU utilisation polling and deeper operator profiling remain open.
 
 **Acceptance:** deterministic smoke test overfits a tiny dataset; loss and checkpoints are recorded; interrupted training resumes; CPU test path works; GPU test is optional and hardware-gated.
 
