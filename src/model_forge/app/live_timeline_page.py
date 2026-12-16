@@ -149,11 +149,13 @@ class LiveTimelinePage(QWidget):
         duration = float(metrics.get("step_seconds", 0.0))
         if duration > 0:
             self._step_durations.append(duration)
-        elapsed = sum(self._step_durations)
+        elapsed = float(metrics.get("elapsed_seconds", sum(self._step_durations)))
+        remaining = float(metrics.get("eta_seconds", 0.0))
         self.elapsed.setText(f"Elapsed: {self._format_duration(elapsed)}")
-        average = elapsed / len(self._step_durations) if self._step_durations else 0.0
-        remaining = max(0, total - step) * average
-        self.eta.setText(f"ETA: {self._format_duration(remaining)}" if average else "ETA: --")
+        self.eta.setText(
+            f"ETA: {self._format_duration(remaining)}"
+            if step < total and (remaining > 0 or elapsed > 0) else "ETA: 00:00"
+        )
 
         if "tokens_per_second" in metrics:
             self.throughput.setText(f"Throughput: {float(metrics['tokens_per_second']):,.1f} tok/s")
