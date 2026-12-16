@@ -93,3 +93,30 @@ The benchmark uses the same model configuration, seed, batch and sequence
 length for both runs and reports throughput, peak allocated VRAM and final
 loss. Use an FP32 architecture config. It does not automatically change the
 training default: compare results on the target GPU before choosing a mode.
+
+
+### Workload matrix benchmark
+
+For a broader, repeated comparison of model scale, context length, batch size,
+precision and activation checkpointing, run:
+
+```powershell
+python scripts/benchmark_matrix.py --device cuda:0 --output benchmark-matrix.json
+```
+
+The default sweep covers the 9M and approximately 25M parameter presets,
+sequence lengths 128/256/512, batch sizes 1/2, FP32/FP16, and activation
+checkpointing off/on, with two repetitions per case. Expand it deliberately,
+for example with `--model-sizes 9m,25m,50m --sequence-lengths 128,256,512,1024
+--batch-sizes 1,2,4 --repeats 3`. Larger sweeps can take substantial time.
+Cases that exceed available memory or are unsupported are recorded as skipped;
+the JSON report is updated after each case so partial results survive an
+interruption. It records medians, peak allocated VRAM, loss finiteness and
+best-effort NVIDIA-SMI utilisation samples.
+
+Initial GTX 1660 baseline (9.26M parameters, batch 2, sequence 128, 30 measured
+steps after 5 warmups): FP32 4,943 tokens/sec and 204.94 MiB peak allocated;
+FP16 4,587 tokens/sec and 204.63 MiB. FP16 was about 7.2% slower with negligible
+memory reduction in this small workload. This is a single short run, not a
+general conclusion for larger models. Keep FP32 as the default pending the
+matrix results.
