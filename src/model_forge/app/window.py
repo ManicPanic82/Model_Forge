@@ -36,8 +36,11 @@ class MainWindow(QMainWindow):
         tabs.addTab(DatasetPage(self.job_manager), "Dataset Studio")
         tabs.addTab(TokenizerPage(self.job_manager), "Tokenizer Studio")
         tabs.addTab(JobsPage(self.job_manager), "Jobs")
-        tabs.addTab(TrainingPage(self.job_manager), "Training Studio")
-        tabs.addTab(TrainingAdvisorPage(), "Training Advisor")
+        training_page = TrainingPage(self.job_manager)
+        advisor_page = TrainingAdvisorPage()
+        advisor_page.recommendation_ready.connect(training_page.apply_recommendation)
+        tabs.addTab(training_page, "Training Studio")
+        tabs.addTab(advisor_page, "Training Advisor")
         tabs.addTab(LiveTimelinePage(self.job_manager), "Live Timeline")
         tabs.addTab(self._placeholder_page(
             "Evaluation Lab",
