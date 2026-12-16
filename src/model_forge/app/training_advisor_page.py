@@ -109,6 +109,7 @@ class TrainingAdvisorPage(QWidget):
                 model_parameters=config.parameter_count(),
                 sequence_length=sequence,
                 precision=self.precision.currentText().lower(),
+                model_dtype=config.dtype,
                 free_memory_mib=free_bytes / (1024 ** 2),
                 total_memory_mib=total_bytes / (1024 ** 2),
             )
@@ -120,6 +121,8 @@ class TrainingAdvisorPage(QWidget):
                 f"Safe to launch: {'YES, subject to runtime preflight' if result.safe_to_launch else 'NO'}",
                 "",
                 result.rationale,
+                f"Static training-state floor: {result.static_training_floor_mib:,.1f} MiB "
+                "(excludes activations and workspaces).",
             ]
             if result.batch_size is not None:
                 lines.extend([
