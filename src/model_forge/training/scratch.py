@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import random
+import time
 from dataclasses import asdict, dataclass, is_dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -249,10 +250,15 @@ def train_scratch_model(
     cancelled = False
     last_loss = float("nan")
     last_completed_step = start_step
+    if target_device.type == "cuda":
+        torch.cuda.reset_peak_memory_stats(target_device)
     for step in range(start_step + 1, config.max_steps + 1):
         if cancel_event is not None and cancel_event.is_set():
             cancelled = True
             break
+        if target_device.type == "cuda":
+            torch.cuda.synchronize(target_device)
+        step_started = time.perf_counter()
         optimiser.zero_grad(set_to_none=True)
         accumulated_loss = 0.0
         for _ in range(config.gradient_accumulation_steps):
@@ -264,11 +270,30 @@ def train_scratch_model(
                 raise RuntimeError("Model did not return a loss for labelled training.")
             (result.loss / config.gradient_accumulation_steps).backward()
             accumulated_loss += float(result.loss.detach().cpu())
-        nn.utils.clip_grad_norm_(model.parameters(), config.max_grad_norm)
+        grad_norm = nn.utils.clip_grad_norm_(model.parameters(), config.max_grad_norm)
         optimiser.step()
+        if target_device.type == "cuda":
+            torch.cuda.synchronize(target_device)
+        step_seconds = max(time.perf_counter() - step_started, 1e-9)
         last_completed_step = step
         last_loss = accumulated_loss / config.gradient_accumulation_steps
-        metrics: dict[str, float | int] = {"step": step, "train_loss": last_loss}
+        tokens_per_step = (
+            config.batch_size * config.sequence_length * config.gradient_accumulation_steps
+        )
+        metrics: dict[str, float | int] = {
+            "step": step,
+            "train_loss": last_loss,
+            "step_seconds": step_seconds,
+            "tokens_per_second": tokens_per_step / step_seconds,
+            "gradient_norm": float(grad_norm.detach().cpu()),
+            "learning_rate": float(optimiser.param_groups[0]["lr"]),
+        }
+        if target_device.type == "cuda":
+            metrics["gpu_memory_allocated_bytes"] = int(torch.cuda.memory_allocated(target_device))
+            metrics["gpu_memory_reserved_bytes"] = int(torch.cuda.memory_reserved(target_device))
+            metrics["gpu_peak_memory_allocated_bytes"] = int(
+                torch.cuda.max_memory_allocated(target_device)
+            )
         if validation_tokens is not None and config.eval_interval and (
             step % config.eval_interval == 0 or step == config.max_steps
         ):
