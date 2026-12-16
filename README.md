@@ -67,7 +67,7 @@ The optional training, dataset and tokenizer dependencies are deliberately not i
 
 ## Project status
 
-**Phase 5: Scratch Training Engine in progress.** The PyTorch decoder, deterministic training loop, gradient accumulation, clipping, validation loss, metrics, cancellation and safe atomic checkpoints are implemented. Architecture Studio can sync tokenizer vocabulary and persist the tokenizer SHA-256; packed token streams retain the same fingerprint, and Training Studio refuses mismatched tokenizer/model pairs. Tokenizer Studio creates disk-backed token streams; Training Studio launches runs with optional validation data and checkpoint resume. Live Timeline plots training/validation loss against real optimisation steps and displays measured throughput, elapsed time, ETA, gradient norm and CUDA memory. Scratch training now supports opt-in activation checkpointing and hardware-gated FP16/BF16 autocast; FP16 uses gradient scaling and FP32 remains the default. GPU utilisation polling and target-GPU benchmark validation remain open.
+**Phase 5: Scratch Training Engine in progress.** The PyTorch decoder, deterministic training loop, gradient accumulation, clipping, validation loss, metrics, cancellation and safe atomic checkpoints are implemented. Architecture Studio can sync tokenizer vocabulary and persist the tokenizer SHA-256; packed token streams retain the same fingerprint, and Training Studio refuses mismatched tokenizer/model pairs. Tokenizer Studio creates disk-backed token streams; Training Studio launches runs with optional validation data and checkpoint resume. Live Timeline plots training/validation loss against real optimisation steps and displays measured throughput, elapsed time, ETA, gradient norm and CUDA memory. Scratch training now supports opt-in activation checkpointing and hardware-gated FP16/BF16 autocast; FP16 uses gradient scaling and FP32 remains the default. GPU utilisation polling, target-GPU workload matrices, an evidence-based Training Advisor and default one-step runtime preflight are implemented. Deeper operator profiling and broader hardware validation remain open.
 
 ## Guiding rule
 
@@ -94,6 +94,32 @@ length for both runs and reports throughput, peak allocated VRAM and final
 loss. Use an FP32 architecture config. It does not automatically change the
 training default: compare results on the target GPU before choosing a mode.
 
+
+### Hardware-aware Training Advisor and preflight
+
+The Training Advisor reads the JSON output from `scripts/benchmark_matrix.py` and
+matches records against the exact GPU name, compute capability, model parameter
+count, context length and precision. It chooses the fastest completed, finite-loss
+case that leaves a memory reserve of at least 512 MiB or 10% of physical VRAM,
+whichever is larger. A benchmark result is evidence for that exact workload, not
+a universal guarantee.
+
+Unknown combinations are labelled **estimated**. The advisor reports a static
+training-state memory floor (weights, gradients and Adam state) but explicitly
+excludes activations, temporary workspaces and allocator overhead. Estimates are
+not marked safe to launch.
+
+Training Studio runs a disposable synthetic forward/backward/optimizer step by
+default before the actual scratch-training run. It reports measured peak allocated
+memory and blocks the real run if the preflight fails or exceeds the safety guard.
+The disposable model is discarded and the random seed is reset before actual model
+initialisation, so the preflight does not alter the run's initial weights or
+checkpoint lineage.
+
+To use the advisor, open its tab, select the saved architecture JSON and the
+benchmark matrix JSON, choose the context length and precision, then analyse.
+The first hardware profile is intentionally exact-device only; results from a
+different GPU or compute capability are not silently transferred.
 
 ### Workload matrix benchmark
 
