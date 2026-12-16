@@ -57,9 +57,9 @@ def _canonical_line(record: dict[str, Any]) -> str:
 def prepare_dataset(
     source: str | Path, output_root: str | Path,
     train_ratio: float = 0.8, validation_ratio: float = 0.1, test_ratio: float = 0.1,
-    seed: int = 42, cancel_event: Any = None, progress: Any = None,
+    seed: int = 42, deduplicate: bool = True, cancel_event: Any = None, progress: Any = None,
 ) -> dict[str, Any]:
-    """Normalise, exact-deduplicate and deterministically split a JSONL dataset."""
+    """Normalise, optionally exact-deduplicate and deterministically split a JSONL dataset."""
     ratios = (train_ratio, validation_ratio, test_ratio)
     if any(value < 0 or value > 1 for value in ratios) or abs(sum(ratios) - 1.0) > 1e-8:
         raise DatasetImportError("Train, validation and test ratios must be between 0 and 1 and sum to 1.")
@@ -108,10 +108,11 @@ def prepare_dataset(
                         canonical = _canonical_line(normalised)
                         fingerprint_payload = _canonical_line({"messages": normalised["messages"]})
                         fingerprint = hashlib.sha256(fingerprint_payload.encode("utf-8")).hexdigest()
-                        if fingerprint in seen:
-                            duplicates += 1
-                            continue
-                        seen.add(fingerprint)
+                        if deduplicate:
+                            if fingerprint in seen:
+                                duplicates += 1
+                                continue
+                            seen.add(fingerprint)
                         bucket = int(hashlib.sha256(f"{seed}:{fingerprint}".encode()).hexdigest()[:16], 16) / 0xFFFFFFFFFFFFFFFF
                         if bucket < train_ratio:
                             target = "train"
@@ -147,6 +148,7 @@ def prepare_dataset(
                        for name in ("train", "validation", "test")},
             "invalid_file": {"path": paths["invalid"].name, "rows": counts["invalid"],
                              "sha256": digests["invalid"].hexdigest()},
+            "deduplication": {"enabled": deduplicate, "method": "exact-message-sha256" if deduplicate else None},
             "normalisation": "messages-v1",
         }
         manifest_path = destination / "manifest.json"
