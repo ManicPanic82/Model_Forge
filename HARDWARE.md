@@ -55,6 +55,28 @@ Memory estimates must be labelled estimates. Where possible, run a small allocat
 
 Do not promise that offloading or quantisation will make every configuration fit.
 
+## Evidence-based training advice
+
+The Training Advisor imports the JSON report produced by
+`scripts/benchmark_matrix.py`. A measured record is eligible only when GPU name,
+compute capability, parameter count, context length and precision match exactly.
+The fastest eligible case is selected only if its measured peak allocation plus
+a reserve (max of 512 MiB or 10% of physical VRAM) fits the currently reported
+free memory. This is a guardrail, not a guarantee: PyTorch allocated memory does
+not include every CUDA context, driver, desktop or third-party allocation.
+
+For unmeasured configurations, Model Forge reports only a static training-state
+floor: weights, gradients and Adam optimiser state. This excludes activations,
+temporary workspaces, allocator fragmentation and data staging. Such a result is
+labelled estimated and is never marked safe to launch.
+
+Scratch Training Studio runs a disposable synthetic forward/backward/optimizer
+step by default before a real run. The preflight measures the requested model,
+context, batch, precision and activation-checkpointing path. It does not write
+the user's model checkpoint; the random seed is reset before actual model
+initialisation. A failed preflight blocks the real run and suggests reducing
+batch/context, enabling checkpointing or freeing GPU memory.
+
 ## Device policy
 
 The user explicitly selects or accepts the proposed device. The app must not silently move a job between GPUs mid-run. If automatic selection is enabled, show the chosen device and rationale before starting.
