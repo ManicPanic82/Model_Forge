@@ -25,6 +25,7 @@ def _execute_training(
     resume_checkpoint: str,
     precision_choice: str,
     activation_checkpointing: bool,
+    run_preflight: bool,
     cancel_event,
     report,
 ):
@@ -36,6 +37,7 @@ def _execute_training(
     from model_forge.models.decoder import ForgeDecoderForCausalLM
     from model_forge.models.token_stream import load_token_stream
     from model_forge.training.scratch import ScratchTrainingConfig, train_scratch_model
+    from model_forge.training.preflight import run_scratch_preflight
 
     config = ModelConfig.load(config_path)
     stream_path = Path(token_stream_path).expanduser().resolve()
@@ -113,6 +115,13 @@ def _execute_training(
         precision=precision_choice.lower(),
         activation_checkpointing=activation_checkpointing,
     )
+    preflight_result = None
+    if run_preflight:
+        report(0, "Running disposable one-step training preflight...")
+        preflight_result = run_scratch_preflight(config, training_config, str(device))
+        report(0, "Preflight passed: " + preflight_result.get("rationale", ""))
+
+    # Reset RNG after the disposable preflight to preserve reproducible model initialisation.
     torch.manual_seed(training_config.seed)
     if device.type == "cuda":
         torch.cuda.manual_seed_all(training_config.seed)
@@ -141,6 +150,8 @@ def _execute_training(
     )
     result["device"] = str(device)
     result["device_name"] = device_name
+    if preflight_result is not None:
+        result["preflight"] = preflight_result
     if free_memory_gib is not None:
         result["free_memory_gib_at_start"] = round(free_memory_gib, 3)
     return result
@@ -199,12 +210,15 @@ class TrainingPage(QWidget):
         self.precision = QComboBox()
         self.precision.addItems(["FP32 (safe)", "FP16 (CUDA)", "BF16 (CUDA)"])
         self.activation_checkpointing = QCheckBox("Recompute decoder blocks to reduce activation memory")
+        self.preflight = QCheckBox("Run a disposable forward/backward/optimizer preflight before training")
+        self.preflight.setChecked(True)
         for label, control in [
             ("Training steps", self.steps), ("Batch size", self.batch),
             ("Sequence length", self.sequence),
             ("Gradient accumulation", self.accumulation),
             ("Learning rate", self.learning_rate), ("Device", self.device),
             ("Precision", self.precision), ("Memory optimisation", self.activation_checkpointing),
+            ("Safety check", self.preflight),
         ]:
             form.addRow(label, control)
 
@@ -271,6 +285,7 @@ class TrainingPage(QWidget):
             self.sequence.value(), self.accumulation.value(), self.learning_rate.value(),
             self.device.currentText(), self.validation_path.text(), self.resume_path.text(),
             self.precision.currentText().split(" ", 1)[0], self.activation_checkpointing.isChecked(),
+            self.preflight.isChecked(),
         )
         self.report.setPlainText("Preparing scratch-training job...")
         self._job_id = self._jobs.submit(
@@ -320,6 +335,11 @@ class TrainingPage(QWidget):
             f"\nCheckpoint: {result['checkpoint']}"
             f"\nMetrics: {result['metrics']}"
         )
+        if result.get("preflight"):
+            check = result["preflight"]
+            self.report.appendPlainText(
+                f"\nPreflight: {check.get('evidence')} | peak {check.get('peak_allocated_mib', 'n/a')} MiB"
+            )
         self._finish_ui()
 
     def _on_failure(self, job_id: str, details: str) -> None:
