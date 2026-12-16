@@ -46,17 +46,23 @@ class TrainingRecommendation:
     alternatives: tuple[dict[str, Any], ...] = ()
 
 
-def load_benchmark_records(path: str | Path) -> tuple[dict[str, Any], list[BenchmarkRecord]]:
-    """Load completed cases from a benchmark_matrix.py JSON report."""
-    source = Path(path).expanduser()
-    payload = json.loads(source.read_text(encoding="utf-8"))
-    device_name = str(payload.get("device", "")).strip()
-    capability = payload.get("compute_capability", ())
-    if not device_name or not isinstance(capability, list) or len(capability) != 2:
-        raise ValueError("Benchmark report is missing device name or compute capability.")
-    cc = (int(capability[0]), int(capability[1]))
+def load_benchmark_records(paths: str | Path | list[str | Path] | tuple[str | Path, ...]) -> tuple[dict[str, Any], list[BenchmarkRecord]]:
+    """Load and combine completed cases from one or more matrix JSON reports."""
+    sources = [paths] if isinstance(paths, (str, Path)) else list(paths)
+    if not sources:
+        raise ValueError("Choose at least one benchmark report.")
     records: list[BenchmarkRecord] = []
-    for case in payload.get("cases", []):
+    report_metadata: list[dict[str, Any]] = []
+    for item in sources:
+        source = Path(item).expanduser()
+        payload = json.loads(source.read_text(encoding="utf-8"))
+        device_name = str(payload.get("device", "")).strip()
+        capability = payload.get("compute_capability", ())
+        if not device_name or not isinstance(capability, list) or len(capability) != 2:
+            raise ValueError(f"Benchmark report is missing device name or compute capability: {source}")
+        cc = (int(capability[0]), int(capability[1]))
+        report_metadata.append({"path": str(source), "device": device_name, "compute_capability": list(cc)})
+        for case in payload.get("cases", []):
         if case.get("status") != "completed":
             continue
         try:
@@ -84,8 +90,8 @@ def load_benchmark_records(path: str | Path) -> tuple[dict[str, Any], list[Bench
         ):
             records.append(record)
     if not records:
-        raise ValueError("Benchmark report contains no usable completed cases.")
-    return payload, records
+        raise ValueError("Selected benchmark reports contain no usable completed cases.")
+    return {"reports": report_metadata}, records
 
 
 def recommend_training(
