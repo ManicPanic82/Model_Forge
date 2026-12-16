@@ -63,32 +63,32 @@ def load_benchmark_records(paths: str | Path | list[str | Path] | tuple[str | Pa
         cc = (int(capability[0]), int(capability[1]))
         report_metadata.append({"path": str(source), "device": device_name, "compute_capability": list(cc)})
         for case in payload.get("cases", []):
-        if case.get("status") != "completed":
-            continue
-        try:
-            record = BenchmarkRecord(
-                device_name=device_name,
-                compute_capability=cc,
-                model_parameters=int(case["parameters"]),
-                sequence_length=int(case["sequence_length"]),
-                batch_size=int(case["batch_size"]),
-                precision=str(case["precision"]).lower(),
-                activation_checkpointing=bool(case["activation_checkpointing"]),
-                tokens_per_second=float(case["median_tokens_per_second"]),
-                peak_allocated_mib=float(case["median_peak_allocated_mib"]),
-                successful_repeats=int(case.get("successful_repeats", 0)),
-                all_losses_finite=bool(case.get("all_losses_finite", False)),
-            )
-        except (KeyError, TypeError, ValueError):
-            continue
-        if (
-            record.model_parameters > 0
-            and record.sequence_length > 0
-            and record.batch_size > 0
-            and record.tokens_per_second > 0
-            and record.peak_allocated_mib > 0
-        ):
-            records.append(record)
+            if case.get("status") != "completed":
+                continue
+            try:
+                record = BenchmarkRecord(
+                    device_name=device_name,
+                    compute_capability=cc,
+                    model_parameters=int(case["parameters"]),
+                    sequence_length=int(case["sequence_length"]),
+                    batch_size=int(case["batch_size"]),
+                    precision=str(case["precision"]).lower(),
+                    activation_checkpointing=bool(case["activation_checkpointing"]),
+                    tokens_per_second=float(case["median_tokens_per_second"]),
+                    peak_allocated_mib=float(case["median_peak_allocated_mib"]),
+                    successful_repeats=int(case.get("successful_repeats", 0)),
+                    all_losses_finite=bool(case.get("all_losses_finite", False)),
+                )
+            except (KeyError, TypeError, ValueError):
+                continue
+            if (
+                record.model_parameters > 0
+                and record.sequence_length > 0
+                and record.batch_size > 0
+                and record.tokens_per_second > 0
+                and record.peak_allocated_mib > 0
+            ):
+                records.append(record)
     if not records:
         raise ValueError("Selected benchmark reports contain no usable completed cases.")
     return {"reports": report_metadata}, records
