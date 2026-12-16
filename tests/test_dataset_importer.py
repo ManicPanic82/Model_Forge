@@ -43,3 +43,10 @@ def test_invalid_jsonl_reports_line_number(tmp_path):
     source.write_text('{"ok": true}\nnot-json\n', encoding="utf-8")
     with pytest.raises(DatasetImportError, match="line 2"):
         inspect_dataset(source)
+
+
+def test_import_rejects_directory_with_actionable_message(tmp_path):
+    folder = tmp_path / "dataset-folder"
+    folder.mkdir()
+    with pytest.raises(DatasetImportError, match="folder was selected instead of a dataset file"):
+        import_dataset(folder, tmp_path / "imports")
