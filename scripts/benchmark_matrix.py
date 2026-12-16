@@ -9,6 +9,7 @@ you are ready for a longer run. OOM/unsupported cases are recorded and skipped.
 from __future__ import annotations
 
 import argparse
+from dataclasses import asdict
 import gc
 import itertools
 import json
@@ -239,6 +240,7 @@ def main() -> int:
             "hidden_size": config.hidden_size,
             "layers": config.num_hidden_layers,
             "intermediate_size": config.intermediate_size,
+            "config": asdict(config),
         }
         for length, batch, precision, checkpoint_mode in itertools.product(
             lengths, batches, precisions, checkpoint_modes
