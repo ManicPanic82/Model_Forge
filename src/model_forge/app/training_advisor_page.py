@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QFileDialog, QComboBox, QFormLayout, QHBoxLayout, QLabel, QLineEdit,
     QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget,
@@ -14,6 +15,8 @@ from model_forge.training.advisor import load_benchmark_records, recommend_train
 
 class TrainingAdvisorPage(QWidget):
     """Compare a model/context against exact-device benchmark evidence."""
+
+    recommendation_ready = Signal(object)
 
     def __init__(self) -> None:
         super().__init__()
@@ -46,6 +49,10 @@ class TrainingAdvisorPage(QWidget):
 
         self.run_button = QPushButton("Analyse benchmark evidence")
         self.run_button.clicked.connect(self.analyse)
+        self.apply_button = QPushButton("Use recommendation in Training Studio")
+        self.apply_button.setEnabled(False)
+        self.apply_button.clicked.connect(self.apply_recommendation)
+        self._latest_recommendation = None
         self.output = QPlainTextEdit()
         self.output.setReadOnly(True)
         self.output.setPlaceholderText(
@@ -57,6 +64,7 @@ class TrainingAdvisorPage(QWidget):
         layout.addWidget(intro)
         layout.addLayout(form)
         layout.addWidget(self.run_button)
+        layout.addWidget(self.apply_button)
         layout.addWidget(self.output, 1)
 
     @staticmethod
@@ -82,6 +90,10 @@ class TrainingAdvisorPage(QWidget):
             )
         if path:
             field.setText(path)
+
+    def apply_recommendation(self) -> None:
+        if self._latest_recommendation is not None:
+            self.recommendation_ready.emit(dict(self._latest_recommendation))
 
     def analyse(self) -> None:
         try:
@@ -113,6 +125,16 @@ class TrainingAdvisorPage(QWidget):
                 free_memory_mib=free_bytes / (1024 ** 2),
                 total_memory_mib=total_bytes / (1024 ** 2),
             )
+            self._latest_recommendation = None
+            self.apply_button.setEnabled(False)
+            if result.safe_to_launch and result.batch_size is not None:
+                self._latest_recommendation = {
+                    "batch_size": result.batch_size,
+                    "sequence_length": result.sequence_length,
+                    "precision": result.precision,
+                    "activation_checkpointing": bool(result.activation_checkpointing),
+                }
+                self.apply_button.setEnabled(True)
             lines = [
                 f"Evidence: {result.evidence.upper()}",
                 f"Device: {result.device_name} (CC {result.compute_capability[0]}.{result.compute_capability[1]})",
