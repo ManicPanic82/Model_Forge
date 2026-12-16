@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 
 from PySide6.QtWidgets import (
-    QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+    QCheckBox, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
     QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget,
 )
 
@@ -51,6 +51,34 @@ class DatasetPage(QWidget):
         import_button.clicked.connect(self.start_local_import)
         prepare_button = QPushButton("Prepare training splits")
         prepare_button.clicked.connect(self.start_prepare)
+
+        preparation_form = QFormLayout()
+        self.train_ratio = QDoubleSpinBox()
+        self.train_ratio.setRange(1, 98)
+        self.train_ratio.setDecimals(1)
+        self.train_ratio.setValue(80)
+        self.train_ratio.setSuffix("%")
+        self.validation_ratio = QDoubleSpinBox()
+        self.validation_ratio.setRange(1, 98)
+        self.validation_ratio.setDecimals(1)
+        self.validation_ratio.setValue(10)
+        self.validation_ratio.setSuffix("%")
+        self.test_ratio = QDoubleSpinBox()
+        self.test_ratio.setRange(1, 98)
+        self.test_ratio.setDecimals(1)
+        self.test_ratio.setValue(10)
+        self.test_ratio.setSuffix("%")
+        self.split_seed = QSpinBox()
+        self.split_seed.setRange(0, 2147483647)
+        self.split_seed.setValue(42)
+        self.deduplicate = QCheckBox("Remove exact duplicate records")
+        self.deduplicate.setChecked(True)
+        preparation_form.addRow("Training split", self.train_ratio)
+        preparation_form.addRow("Validation split", self.validation_ratio)
+        preparation_form.addRow("Test split", self.test_ratio)
+        preparation_form.addRow("Random seed", self.split_seed)
+        preparation_form.addRow("Deduplication", self.deduplicate)
+
         local_actions = QHBoxLayout()
         local_actions.addWidget(inspect)
         local_actions.addWidget(import_button)
@@ -82,6 +110,8 @@ class DatasetPage(QWidget):
         layout.addWidget(intro)
         layout.addLayout(local_form)
         layout.addLayout(local_actions)
+        layout.addWidget(QLabel("Training split preparation"))
+        layout.addLayout(preparation_form)
         layout.addSpacing(8)
         layout.addWidget(QLabel("Hugging Face Hub"))
         layout.addLayout(hub_form)
@@ -127,10 +157,22 @@ class DatasetPage(QWidget):
             QMessageBox.information(self, "Choose a dataset", "Select an imported JSONL dataset first.")
             return
         output_root = self._settings.load_paths().dataset_cache / "prepared"
-        self.preview.setPlainText("Dataset preparation queued: normalising, deduplicating and splitting.")
+        train = self.train_ratio.value() / 100.0
+        validation = self.validation_ratio.value() / 100.0
+        test = self.test_ratio.value() / 100.0
+        if abs(train + validation + test - 1.0) > 1e-8:
+            QMessageBox.warning(self, "Invalid split ratios", "Training, validation and test percentages must add up to 100%.")
+            return
+        seed = self.split_seed.value()
+        deduplicate = self.deduplicate.isChecked()
+        self.preview.setPlainText("Dataset preparation queued with your selected split ratios and deduplication settings.")
         self._jobs.submit(
             f"Prepare dataset: {Path(source).name}",
-            lambda cancel, report: prepare_dataset(source, output_root, cancel_event=cancel, progress=report),
+            lambda cancel, report: prepare_dataset(
+                source, output_root, train_ratio=train, validation_ratio=validation,
+                test_ratio=test, seed=seed, deduplicate=deduplicate,
+                cancel_event=cancel, progress=report,
+            ),
         )
 
     def start_hub_import(self) -> None:
