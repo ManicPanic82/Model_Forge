@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import (
     QFileDialog, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel,
-    QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget, QLineEdit,
+    QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget, QLineEdit, QCheckBox,
 )
 
 from model_forge.core.jobs import JobManager
@@ -23,6 +23,8 @@ def _execute_training(
     device_choice: str,
     validation_stream_path: str,
     resume_checkpoint: str,
+    precision_choice: str,
+    activation_checkpointing: bool,
     cancel_event,
     report,
 ):
@@ -108,6 +110,8 @@ def _execute_training(
         sequence_length=sequence_length,
         gradient_accumulation_steps=accumulation,
         learning_rate=learning_rate,
+        precision=precision_choice.lower(),
+        activation_checkpointing=activation_checkpointing,
     )
     torch.manual_seed(training_config.seed)
     if device.type == "cuda":
@@ -192,11 +196,15 @@ class TrainingPage(QWidget):
         self.learning_rate.setValue(0.0003)
         self.device = QComboBox()
         self.device.addItems(["Auto", "CUDA", "CPU"])
+        self.precision = QComboBox()
+        self.precision.addItems(["FP32 (safe)", "FP16 (CUDA)", "BF16 (CUDA)"])
+        self.activation_checkpointing = QCheckBox("Recompute decoder blocks to reduce activation memory")
         for label, control in [
             ("Training steps", self.steps), ("Batch size", self.batch),
             ("Sequence length", self.sequence),
             ("Gradient accumulation", self.accumulation),
             ("Learning rate", self.learning_rate), ("Device", self.device),
+            ("Precision", self.precision), ("Memory optimisation", self.activation_checkpointing),
         ]:
             form.addRow(label, control)
 
@@ -262,6 +270,7 @@ class TrainingPage(QWidget):
             config_path, token_path, output_path, self.steps.value(), self.batch.value(),
             self.sequence.value(), self.accumulation.value(), self.learning_rate.value(),
             self.device.currentText(), self.validation_path.text(), self.resume_path.text(),
+            self.precision.currentText().split(" ", 1)[0], self.activation_checkpointing.isChecked(),
         )
         self.report.setPlainText("Preparing scratch-training job...")
         self._job_id = self._jobs.submit(
