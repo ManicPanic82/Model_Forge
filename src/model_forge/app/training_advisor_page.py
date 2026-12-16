@@ -10,7 +10,9 @@ from PySide6.QtWidgets import (
 )
 
 from model_forge.models.config import ModelConfig
-from model_forge.training.advisor import load_benchmark_records, recommend_training
+from model_forge.training.advisor import (
+    architecture_fingerprint, load_benchmark_records, recommend_training,
+)
 
 
 class TrainingAdvisorPage(QWidget):
@@ -126,6 +128,7 @@ class TrainingAdvisorPage(QWidget):
                 compute_capability=capability,
                 model_parameters=config.parameter_count(),
                 sequence_length=sequence,
+                architecture_fingerprint=architecture_fingerprint(config),
                 precision=self.precision.currentText().lower(),
                 model_dtype=config.dtype,
                 free_memory_mib=free_bytes / (1024 ** 2),
