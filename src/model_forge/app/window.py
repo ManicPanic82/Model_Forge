@@ -14,6 +14,7 @@ from model_forge.app.live_timeline_page import LiveTimelinePage
 from model_forge.app.settings_page import SettingsPage
 from model_forge.app.tokenizer_page import TokenizerPage
 from model_forge.app.training_page import TrainingPage
+from model_forge.app.training_advisor_page import TrainingAdvisorPage
 from model_forge.core.jobs import JobManager
 
 
@@ -36,6 +37,7 @@ class MainWindow(QMainWindow):
         tabs.addTab(TokenizerPage(self.job_manager), "Tokenizer Studio")
         tabs.addTab(JobsPage(self.job_manager), "Jobs")
         tabs.addTab(TrainingPage(self.job_manager), "Training Studio")
+        tabs.addTab(TrainingAdvisorPage(), "Training Advisor")
         tabs.addTab(LiveTimelinePage(self.job_manager), "Live Timeline")
         tabs.addTab(self._placeholder_page(
             "Evaluation Lab",
