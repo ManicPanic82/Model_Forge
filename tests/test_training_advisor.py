@@ -21,6 +21,11 @@ def report(tmp_path):
                 "median_tokens_per_second": 2481.46,
                 "median_peak_allocated_mib": 5942.07,
                 "successful_repeats": 3, "all_losses_finite": True,
+                "repetitions": [
+                    {"status": "completed", "peak_allocated_mib": 5900.0},
+                    {"status": "completed", "peak_allocated_mib": 5942.07},
+                    {"status": "completed", "peak_allocated_mib": 6000.0},
+                ],
             },
             {
                 "status": "completed", "parameters": 50_000_000,
@@ -29,6 +34,11 @@ def report(tmp_path):
                 "median_tokens_per_second": 3408.08,
                 "median_peak_allocated_mib": 1871.19,
                 "successful_repeats": 3, "all_losses_finite": True,
+                "repetitions": [
+                    {"status": "completed", "peak_allocated_mib": 1800.0},
+                    {"status": "completed", "peak_allocated_mib": 1871.19},
+                    {"status": "completed", "peak_allocated_mib": 1900.0},
+                ],
             },
         ],
     }
@@ -60,6 +70,7 @@ def test_recommends_fastest_safe_exact_match(tmp_path):
     assert result.safe_to_launch
     assert result.activation_checkpointing is True
     assert result.tokens_per_second == pytest.approx(3408.08)
+    assert result.peak_allocated_mib == pytest.approx(1900.0)
 
 
 def test_rejects_exact_benchmark_that_exceeds_current_free_memory(tmp_path):
