@@ -99,6 +99,8 @@ class TrainingAdvisorPage(QWidget):
             self.recommendation_ready.emit(dict(self._latest_recommendation))
 
     def analyse(self) -> None:
+        self._latest_recommendation = None
+        self.apply_button.setEnabled(False)
         try:
             if not self.config_path.text().strip() or not self.benchmark_path.text().strip():
                 raise ValueError("Choose both an architecture config and benchmark JSON.")
