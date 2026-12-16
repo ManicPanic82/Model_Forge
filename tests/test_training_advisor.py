@@ -36,7 +36,7 @@ def report(tmp_path):
         "model_presets": {"50m": {"config": TEST_CONFIG}},
         "cases": [
             {
-                "status": "completed", "parameters": 50_000_000,
+                "status": "completed", "model_size": "50m", "parameters": 50_000_000,
                 "sequence_length": 4096, "batch_size": 2, "precision": "fp32",
                 "activation_checkpointing": False,
                 "median_tokens_per_second": 2481.46,
@@ -103,6 +103,7 @@ def test_rejects_exact_benchmark_that_exceeds_current_free_memory(tmp_path):
         compute_capability=(7, 5),
         model_parameters=50_000_000,
         sequence_length=4096,
+        architecture_fingerprint=fingerprint(),
         precision="fp32",
         free_memory_mib=2200,
         total_memory_mib=6144,
