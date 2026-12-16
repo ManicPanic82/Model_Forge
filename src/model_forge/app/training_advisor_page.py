@@ -133,6 +133,7 @@ class TrainingAdvisorPage(QWidget):
             self.apply_button.setEnabled(False)
             if result.safe_to_launch and result.batch_size is not None:
                 self._latest_recommendation = {
+                    "config_path": self.config_path.text().strip(),
                     "batch_size": result.batch_size,
                     "sequence_length": result.sequence_length,
                     "precision": result.precision,
