@@ -30,6 +30,11 @@ def test_scratch_training_writes_metrics_and_checkpoint(tmp_path):
     assert result["checkpoint"].is_file()
     assert len(result["history"]) == 2
     assert "validation_loss" in result["history"][-1]
+    assert result["history"][-1]["tokens_per_second"] > 0
+    assert result["history"][-1]["step_seconds"] > 0
+    assert result["history"][-1]["elapsed_seconds"] >= result["history"][-1]["step_seconds"]
+    assert result["history"][-1]["eta_seconds"] == 0
+    assert result["history"][-1]["gradient_norm"] >= 0
 
 
 def test_scratch_training_resume_continues_from_checkpoint(tmp_path):
