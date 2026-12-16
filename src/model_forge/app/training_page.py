@@ -125,10 +125,8 @@ def _execute_training(
         update_interval = max(1, max_steps // 100)
         if step == 1 or step % update_interval == 0 or step == max_steps:
             percent = int(step * 100 / max_steps)
-            detail = f"Step {step:,}/{max_steps:,} | loss {metrics['train_loss']:.4f}"
-            if "validation_loss" in metrics:
-                detail += f" | validation loss {metrics['validation_loss']:.4f}"
-            report(percent, detail)
+            payload = {"step": step, "total_steps": max_steps, **metrics}
+            report(percent, "METRICS " + json.dumps(payload, sort_keys=True))
 
     result = train_scratch_model(
         model, tokens, output_dir, training_config,
@@ -278,8 +276,24 @@ class TrainingPage(QWidget):
             self.report.appendPlainText("Cancellation requested. Finishing the current training step...")
 
     def _on_progress(self, job_id: str, percent: int, message: str) -> None:
-        if job_id == self._job_id:
-            self.report.appendPlainText(message)
+        if job_id != self._job_id:
+            return
+        if message.startswith("METRICS "):
+            import json
+            try:
+                metrics = json.loads(message[8:])
+                line = (
+                    f"Step {metrics['step']:,}/{metrics['total_steps']:,} | "
+                    f"loss {metrics['train_loss']:.4f} | "
+                    f"{metrics.get('tokens_per_second', 0):.1f} tokens/s"
+                )
+                if "validation_loss" in metrics:
+                    line += f" | validation {metrics['validation_loss']:.4f}"
+                self.report.appendPlainText(line)
+                return
+            except (KeyError, TypeError, ValueError):
+                pass
+        self.report.appendPlainText(message)
 
     def _finish_ui(self) -> None:
         self._job_id = None
