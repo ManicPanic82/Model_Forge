@@ -163,6 +163,13 @@ class ForgeDecoderForCausalLM(nn.Module):
             nn.init.normal_(layer.mlp.down_proj.weight, mean=0.0, std=residual_scale)
         self.to(dtype=dtype)
 
+    def gradient_checkpointing_enable(self) -> None:
+        """Recompute decoder blocks during backward to trade compute for memory."""
+        self.gradient_checkpointing = True
+
+    def gradient_checkpointing_disable(self) -> None:
+        self.gradient_checkpointing = False
+
     @staticmethod
     def _initialise(module: nn.Module) -> None:
         if isinstance(module, nn.Linear):
@@ -193,7 +200,10 @@ class ForgeDecoderForCausalLM(nn.Module):
 
         hidden = self.embed_tokens(input_ids)
         for layer in self.layers:
-            hidden = layer(hidden)
+            if self.training and self.gradient_checkpointing and torch.is_grad_enabled():
+                hidden = torch.utils.checkpoint.checkpoint(layer, hidden, use_reentrant=False)
+            else:
+                hidden = layer(hidden)
         hidden = self.norm(hidden)
         logits = F.linear(
             hidden,
