@@ -87,3 +87,23 @@ def test_rmsnorm_preserves_input_shape_and_dtype():
     result = norm(values)
     assert result.shape == values.shape
     assert result.dtype == values.dtype
+
+
+
+def test_activation_checkpointing_preserves_backward_gradients():
+    model = ForgeDecoderForCausalLM(tiny_config())
+    model.gradient_checkpointing_enable()
+    model.train()
+    tokens = torch.randint(0, 512, (2, 12))
+    result = model(tokens, labels=tokens)
+    result.loss.backward()
+    assert model.gradient_checkpointing
+    assert model.embed_tokens.weight.grad is not None
+    assert torch.isfinite(model.embed_tokens.weight.grad).all()
+
+
+def test_activation_checkpointing_can_be_disabled():
+    model = ForgeDecoderForCausalLM(tiny_config())
+    model.gradient_checkpointing_enable()
+    model.gradient_checkpointing_disable()
+    assert not model.gradient_checkpointing
