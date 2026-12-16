@@ -27,7 +27,7 @@ class TrainingAdvisorPage(QWidget):
         heading = QLabel("Hardware-aware Training Advisor")
         heading.setStyleSheet("font-size: 22px; font-weight: 600;")
         intro = QLabel(
-            "Load a model configuration and a benchmark_matrix.py JSON report. "
+            "Load a model configuration and one or more benchmark_matrix.py JSON reports. "
             "The advisor selects the fastest exact-match measured case that leaves "
             "a memory reserve. Unknown combinations remain estimates, never guarantees."
         )
@@ -85,9 +85,12 @@ class TrainingAdvisorPage(QWidget):
                 None, "Choose architecture config", "", "JSON (*.json)"
             )
         else:
-            path, _ = QFileDialog.getOpenFileName(
-                None, "Choose benchmark history", "", "JSON (*.json)"
+            paths, _ = QFileDialog.getOpenFileNames(
+                None, "Choose benchmark history reports", "", "JSON (*.json)"
             )
+            if paths:
+                field.setText(";".join(paths))
+            return
         if path:
             field.setText(path)
 
@@ -113,7 +116,8 @@ class TrainingAdvisorPage(QWidget):
             free_bytes, total_bytes = torch.cuda.mem_get_info(device)
             device_name = torch.cuda.get_device_name(device)
             capability = tuple(torch.cuda.get_device_capability(device))
-            _, records = load_benchmark_records(self.benchmark_path.text().strip())
+            benchmark_paths = [item.strip() for item in self.benchmark_path.text().split(";") if item.strip()]
+            _, records = load_benchmark_records(benchmark_paths)
             result = recommend_training(
                 records,
                 device_name=device_name,
