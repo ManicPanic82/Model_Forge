@@ -272,6 +272,8 @@ class TrainingPage(QWidget):
 
     def apply_recommendation(self, recommendation: dict) -> None:
         """Apply an exact measured advisor result without starting a job."""
+        if recommendation.get("config_path"):
+            self.config_path.setText(str(recommendation["config_path"]))
         self.batch.setValue(int(recommendation["batch_size"]))
         cuda_index = self.device.findText("CUDA")
         if cuda_index >= 0:
