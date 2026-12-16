@@ -136,8 +136,22 @@ class DatasetPage(QWidget):
             self.path_edit.setText(selected)
 
     def inspect(self) -> None:
+        selected = self.path_edit.text().strip()
+        if not selected:
+            QMessageBox.information(self, "Choose a dataset", "Select a dataset file first.")
+            return
+        source = Path(selected).expanduser()
+        if source.is_dir():
+            QMessageBox.information(
+                self, "Choose a dataset file",
+                "You selected a folder. Choose the dataset file inside it, such as records.jsonl.",
+            )
+            return
+        if not source.is_file():
+            QMessageBox.warning(self, "Dataset file not found", f"The selected file does not exist:\n{source}")
+            return
         try:
-            result = inspect_dataset(self.path_edit.text())
+            result = inspect_dataset(source)
             self.preview.setPlainText(json.dumps({
                 "source": str(result.source), "format": result.format,
                 "sample_rows": result.rows_sampled, "total_rows": result.total_rows,
@@ -151,6 +165,20 @@ class DatasetPage(QWidget):
         if not source:
             QMessageBox.information(self, "Choose a dataset", "Select a dataset file first.")
             return
+        source_path = Path(source).expanduser()
+        if source_path.is_dir():
+            QMessageBox.information(
+                self, "Choose a dataset file",
+                "Import local copy needs a file, not a folder. For an existing imported dataset, "
+                "use Prepare training splits and select its records.jsonl file.",
+            )
+            return
+        if not source_path.is_file():
+            QMessageBox.warning(
+                self, "Dataset file not found",
+                f"The selected dataset file does not exist:\n{source_path}",
+            )
+            return
         output_root = self._settings.load_paths().dataset_cache
         self.preview.setPlainText("Local import queued. You can continue using Model Forge.")
         self._jobs.submit(
@@ -162,6 +190,25 @@ class DatasetPage(QWidget):
         source = self.path_edit.text().strip()
         if not source:
             QMessageBox.information(self, "Choose a dataset", "Select an imported JSONL dataset first.")
+            return
+        source_path = Path(source).expanduser()
+        if source_path.is_dir():
+            QMessageBox.information(
+                self, "Choose a dataset file",
+                "Select the records.jsonl file inside the imported dataset folder, not the folder itself.",
+            )
+            return
+        if not source_path.is_file():
+            QMessageBox.warning(
+                self, "Dataset file not found",
+                f"The selected dataset file does not exist:\n{source_path}",
+            )
+            return
+        if source_path.suffix.lower() not in {".jsonl", ".ndjson"}:
+            QMessageBox.warning(
+                self, "JSONL dataset required",
+                "Training split preparation expects an imported .jsonl or .ndjson file.",
+            )
             return
         output_root = self._settings.load_paths().dataset_cache / "prepared"
         train = self.train_ratio.value() / 100.0
