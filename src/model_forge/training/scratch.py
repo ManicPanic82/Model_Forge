@@ -18,7 +18,7 @@ try:
 except ImportError as exc:  # pragma: no cover - optional dependency
     raise ImportError(
         "Scratch training requires PyTorch. Install Model Forge with the "
-        'training extra: python -m pip install -e ".[training]"."
+        'training extra: python -m pip install -e ".[training]".'"
     ) from exc
 
 
