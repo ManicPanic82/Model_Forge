@@ -203,7 +203,7 @@ def train_scratch_model(
         torch.cuda.manual_seed_all(config.seed)
 
     start_step = 0
-    history: list[dict[str, float | int | str]] = []
+    history: list[dict[str, Any]] = []
     if resume_from is not None:
         checkpoint = torch.load(
             Path(resume_from), map_location=target_device, weights_only=True
