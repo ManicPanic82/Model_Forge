@@ -42,3 +42,14 @@ def test_bad_ratios_rejected(tmp_path):
     source.write_text(json.dumps({"text":"hello"})+"\n", encoding="utf-8")
     with pytest.raises(DatasetImportError, match="sum to 1"):
         prepare_dataset(source, tmp_path / "prepared", 0.8, 0.3, -0.1)
+
+
+def test_deduplication_can_be_disabled(tmp_path):
+    source = tmp_path / "source.jsonl"
+    row = {"text": "same document"}
+    source.write_text(json.dumps(row) + "\\n" + json.dumps(row) + "\\n", encoding="utf-8")
+    result = prepare_dataset(source, tmp_path / "prepared", deduplicate=False)
+    assert result["duplicates_removed"] == 0
+    assert sum(result["counts"][key] for key in ("train", "validation", "test")) == 2
+    manifest = json.loads((result["output_dir"] / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["deduplication"]["enabled"] is False
