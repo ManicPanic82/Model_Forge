@@ -29,7 +29,7 @@ class LiveTimelinePage(QWidget):
         heading.setStyleSheet("font-size: 22px; font-weight: 600;")
         intro = QLabel(
             "Live measurements from the training engine: loss, throughput, gradient "
-            "norm and CUDA memory. Validation points are plotted at their actual steps."
+            "norm, CUDA memory, GPU utilisation and temperature. Validation points are plotted at their actual steps."
         )
         intro.setWordWrap(True)
 
@@ -43,9 +43,11 @@ class LiveTimelinePage(QWidget):
         self.gradient = QLabel("Gradient norm: --")
         self.gpu_memory = QLabel("GPU memory: --")
         self.peak_memory = QLabel("Peak GPU memory: --")
+        self.gpu_activity = QLabel("GPU activity: --")
         labels = (
             self.state, self.step, self.loss, self.validation, self.throughput,
             self.elapsed, self.eta, self.gradient, self.gpu_memory, self.peak_memory,
+            self.gpu_activity,
         )
         for label in labels:
             label.setStyleSheet("font-weight: 600;")
@@ -75,6 +77,7 @@ class LiveTimelinePage(QWidget):
         layout.addWidget(intro)
         layout.addWidget(self.state)
         layout.addWidget(self.progress)
+        layout.addWidget(self.gpu_activity)
         layout.addWidget(chart_group, 2)
         layout.addWidget(events_group, 1)
 
@@ -116,6 +119,7 @@ class LiveTimelinePage(QWidget):
         self.gradient.setText("Gradient norm: --")
         self.gpu_memory.setText("GPU memory: --")
         self.peak_memory.setText("Peak GPU memory: --")
+        self.gpu_activity.setText("GPU activity: --")
         self._refresh_chart()
         self.state.setText(f"Running: {name}")
         self.events.appendPlainText(f"RUN STARTED | {name}")
@@ -166,6 +170,24 @@ class LiveTimelinePage(QWidget):
             self.gpu_memory.setText(f"GPU memory: {allocated:.2f} GiB allocated")
             peak = metrics.get("gpu_peak_memory_allocated_bytes", 0) / (1024 ** 3)
             self.peak_memory.setText(f"Peak GPU memory: {peak:.2f} GiB")
+        devices = metrics.get("gpu_devices", [])
+        if devices:
+            summaries = []
+            for device in devices:
+                short_id = str(device.get("uuid", "GPU"))[-8:]
+                util = device.get("utilization_percent")
+                temp = device.get("temperature_c")
+                memory_used = device.get("memory_used_mib")
+                memory_total = device.get("memory_total_mib")
+                parts = [short_id]
+                if util is not None:
+                    parts.append(f"{util:.0f}%")
+                if temp is not None:
+                    parts.append(f"{temp:.0f} C")
+                if memory_used is not None and memory_total is not None:
+                    parts.append(f"{memory_used:.0f}/{memory_total:.0f} MiB")
+                summaries.append(" | ".join(parts))
+            self.gpu_activity.setText("GPU activity:    " + "       /       ".join(summaries))
         self._refresh_chart()
         event = (
             f"STEP {step:,}/{total:,} | LOSS {loss:.5f} | "
