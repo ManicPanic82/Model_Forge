@@ -13,7 +13,7 @@ try:
     import torch
     from torch import Tensor, nn
     from torch.nn import functional as F
-from torch.utils.checkpoint import checkpoint
+    from torch.utils.checkpoint import checkpoint
 except ImportError as exc:  # pragma: no cover - depends on optional installation
     raise ImportError(
         "The Forge decoder requires PyTorch. Install Model Forge with the "
@@ -141,6 +141,7 @@ class ForgeDecoderForCausalLM(nn.Module):
         if errors:
             raise ValueError("Invalid model configuration: " + "; ".join(errors))
         self.config = config
+        self.gradient_checkpointing = False
         dtype = {
             "float32": torch.float32,
             "float16": torch.float16,
