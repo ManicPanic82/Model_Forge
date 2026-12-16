@@ -273,6 +273,9 @@ class TrainingPage(QWidget):
     def apply_recommendation(self, recommendation: dict) -> None:
         """Apply an exact measured advisor result without starting a job."""
         self.batch.setValue(int(recommendation["batch_size"]))
+        cuda_index = self.device.findText("CUDA")
+        if cuda_index >= 0:
+            self.device.setCurrentIndex(cuda_index)
         self.sequence.setValue(int(recommendation["sequence_length"]))
         precision = str(recommendation["precision"]).lower()
         precision_label = {"fp32": "FP32 (safe)", "fp16": "FP16 (CUDA)", "bf16": "BF16 (CUDA)"}.get(precision)
