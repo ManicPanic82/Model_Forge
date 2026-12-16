@@ -127,7 +127,7 @@ def train_scratch_model(
     device: str | torch.device = "cpu",
     resume_from: str | Path | None = None,
     cancel_event: Any = None,
-    progress: Callable[[int, dict[str, float | str]], None] | None = None,
+    progress: Callable[[int, dict[str, float | int]], None] | None = None,
     run_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Train a decoder on packed token IDs; return metrics and checkpoint path."""
