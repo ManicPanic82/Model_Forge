@@ -75,16 +75,16 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 5: Scratch Training Engine
 
-**Progress:** the PyTorch decoder, resumable training loop, streaming token preparation and a first Training Studio are implemented. Tokenizer manifests are hash-verified and can synchronise model vocabulary size. Token streams are stored as int32 files and memory-mapped for training. Tokenizer SHA-256 fingerprints are bound into architecture configs and checked before training. Training Studio supports training/validation streams, CUDA/CPU/automatic device choice, cancellation and checkpoint resume. The Live Timeline and mixed-precision/activation-checkpointing support remain open.
+**Progress:** the PyTorch decoder, resumable training loop, streaming token preparation and a first Training Studio are implemented. Tokenizer manifests are hash-verified and can synchronise model vocabulary size. Token streams are stored as int32 files and memory-mapped for training. Tokenizer SHA-256 fingerprints are bound into architecture configs and checked before training. Training Studio supports training/validation streams, CUDA/CPU/automatic device choice, cancellation and checkpoint resume. The Live Timeline is implemented. Hardware-aware FP16/BF16 policy helpers, opt-in FP16 autocast with GradScaler, and decoder activation checkpointing are now integrated into scratch training. GPU utilisation polling, deeper operator profiling and target-GPU benchmarks remain open.
 
 - [x] Implement a small, readable PyTorch decoder-only model.
 - [x] Implement causal next-token forward and loss calculation.
 - [x] Add deterministic token-window batches and gradient accumulation.
 - [x] Add gradient clipping, validation loss and metric recording.
-- [ ] Add safe mixed precision and optional activation checkpointing.
+- [x] Add hardware-gated FP16/BF16 selection, FP16 gradient scaling, and opt-in decoder activation checkpointing.
 - [x] Add atomic checkpoint save/resume with optimizer and RNG state.
 - [x] Add a CPU smoke-training and checkpoint-resume test suite.
-- [ ] Add a hardware-gated GPU integration test.
+- [ ] Add a hardware-gated GPU integration test and benchmark FP32 versus FP16 on the target GTX 1660.
 - [x] Connect scratch training to Training Studio.
 - [x] Connect live training metrics and job events to Live Timeline.
 - [x] Add per-step throughput, elapsed time, ETA, gradient norm and CUDA allocated/peak-memory telemetry to the Live Timeline. GPU utilisation polling and deeper operator profiling remain open.
