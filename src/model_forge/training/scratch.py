@@ -133,7 +133,7 @@ def train_scratch_model(
     device: str | torch.device = "cpu",
     resume_from: str | Path | None = None,
     cancel_event: Any = None,
-    progress: Callable[[int, dict[str, float | int]], None] | None = None,
+    progress: Callable[[int, dict[str, float | int | str]], None] | None = None,
     run_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Train a decoder on packed token IDs; return metrics and checkpoint path."""
@@ -202,7 +202,7 @@ def train_scratch_model(
         torch.cuda.manual_seed_all(config.seed)
 
     start_step = 0
-    history: list[dict[str, float | int]] = []
+    history: list[dict[str, float | int | str]] = []
     if resume_from is not None:
         checkpoint = torch.load(
             Path(resume_from), map_location=target_device, weights_only=True
@@ -309,7 +309,7 @@ def train_scratch_model(
             config.batch_size * (config.sequence_length - 1)
             * config.gradient_accumulation_steps
         )
-        metrics: dict[str, float | int] = {
+        metrics: dict[str, float | int | str] = {
             "step": step,
             "train_loss": last_loss,
             "step_seconds": step_seconds,
