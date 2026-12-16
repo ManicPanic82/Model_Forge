@@ -31,6 +31,7 @@ def test_scratch_training_writes_metrics_and_checkpoint(tmp_path):
     assert len(result["history"]) == 2
     assert "validation_loss" in result["history"][-1]
     assert result["history"][-1]["tokens_per_second"] > 0
+    assert result["history"][-1]["tokens_per_second"] * result["history"][-1]["step_seconds"] == pytest.approx(2 * 7)
     assert result["history"][-1]["step_seconds"] > 0
     assert result["history"][-1]["elapsed_seconds"] >= result["history"][-1]["step_seconds"]
     assert result["history"][-1]["eta_seconds"] == 0
