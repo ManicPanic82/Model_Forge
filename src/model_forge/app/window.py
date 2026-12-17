@@ -93,6 +93,7 @@ class MainWindow(QMainWindow):
             ("Tokenizer trained", "tokenizer_path", "Tokenizer Studio"),
             ("Architecture configured", "config_path", "Architecture Studio"),
             ("Training token stream ready", "train_token_stream_path", "Tokenizer Studio"),
+            ("Validation token stream ready", "validation_token_stream_path", "Tokenizer Studio"),
             ("Model training completed", "last_run_path", "Training Studio"),
         ]
         for label, key, _ in steps:
@@ -122,6 +123,9 @@ class MainWindow(QMainWindow):
 
     def _refresh_dashboard(self, tabs: QTabWidget) -> None:
         for row, key, label in self.workflow_rows:
+            if key == "validation_token_stream_path" and not self.workspace.has("validation_split_path"):
+                row.setText(f"—   {label} (no validation split)")
+                continue
             ready = self.workspace.has(key)
             row.setText(f"{'✔' if ready else '✗'}   {label}")
         if not self.workspace.has("train_split_path"):
