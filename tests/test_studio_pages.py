@@ -413,3 +413,33 @@ def test_tokenizer_manual_source_is_not_overwritten_by_workspace_changes(qtbot, 
     })
 
     assert page.source.text() == str(manual.resolve())
+
+
+
+def test_tokenizer_training_rejects_workspace_validation_split(qtbot, tmp_path, monkeypatch):
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QMessageBox
+
+    workspace = WorkspaceState(QSettings(str(tmp_path / "reject-validation.ini"), QSettings.Format.IniFormat))
+    train = tmp_path / "train.jsonl"
+    validation = tmp_path / "validation.jsonl"
+    manifest = tmp_path / "dataset-manifest.json"
+    for path in (train, validation, manifest):
+        path.touch()
+    workspace.set_prepared_dataset({
+        "manifest_path": manifest,
+        "split_paths": {"train": train, "validation": validation},
+    })
+    page = TokenizerPage(JobManager(QThreadPool()), workspace=workspace)
+    qtbot.addWidget(page)
+    page.use_workspace_split("validation")
+    submitted = []
+    page._jobs.submit = lambda *args, **kwargs: submitted.append(args)
+    messages = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: messages.append(args))
+
+    page.start_training()
+
+    assert not submitted
+    assert messages
+    assert "training split" in messages[0][2].lower()
