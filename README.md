@@ -22,7 +22,7 @@ The project is designed around three principles:
 - Maintain a local model registry with lineage and reproducibility metadata.
 - Export Hugging Face-style model directories and, for supported architectures, GGUF/Ollama packages.
 
-Fine-Tuning Studio is in its first implementation stage. The current execution path is text-only supervised fine-tuning with LoRA or gated QLoRA; full fine-tuning is not implemented. Backend detection and mocked execution tests are not a substitute for a real Windows GPU smoke test. The tool broker is currently a tested core service, not yet connected to a model conversation loop or bundled with operating-system tools.
+Fine-Tuning Studio is in its first implementation stage. It supports conversational SFT with LoRA or gated QLoRA, including schema-backed tool-call traces; full fine-tuning is not implemented. Backend detection and mocked execution tests are not a substitute for a real Windows GPU smoke test. The tool runtime now includes a parser, permission-gated broker, bounded conversation loop and optional Ollama adapter. It has no bundled operating-system tools, and a real local Ollama end-to-end smoke test remains open.
 
 ## What it will not pretend to do
 

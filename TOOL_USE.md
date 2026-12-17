@@ -80,3 +80,22 @@ The current core package is `model_forge.tools`. It provides:
 - JSONL audit records for decisions and execution outcomes.
 
 This is intentionally a foundation, not a complete agent runtime. No model output is executed directly, no default shell or filesystem tools are registered, and the broker is not yet wired into a generation loop. Tool adapters must be added individually with least-privilege permissions and tests. The schema validator implements a documented safe subset rather than claiming complete JSON Schema compliance.
+
+
+## Conversation orchestration and local Ollama
+
+`ToolConversationRuntime` provides a bounded orchestration loop around a generation adapter. It:
+- exposes only the registered tool definitions;
+- parses an entire assistant tool-call batch before executing any call;
+- routes each call through the broker with the caller's granted permissions and approval callback;
+- returns structured success, denial, timeout or failure results as tool messages;
+- rejects reused call IDs and enforces per-response, per-round and total-call limits;
+- stops before dispatch when cancellation is signalled.
+
+`OllamaGenerationAdapter` implements the normalized generation interface using Ollama's local `/api/chat` endpoint. Install the optional HTTP client extra with:
+
+```powershell
+python -m pip install -e ".[ollama-runtime]"
+```
+
+Then construct the adapter with the local endpoint and model name, and pass it to `ToolConversationRuntime`. The adapter checks cancellation before and after the HTTP request; an in-flight synchronous HTTP request is bounded by its configured timeout, not forcibly interrupted. The runtime and adapter are covered by mocked tests. A real Ollama server/model smoke test remains required before this integration is considered production-ready.

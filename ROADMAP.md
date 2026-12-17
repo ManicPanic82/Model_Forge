@@ -115,15 +115,17 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 7: Instruction and tool-use training
 
-**Progress:** A standalone tool runtime foundation is now implemented: a registered-tool allowlist, bounded JSON Schema subset validation, a parser for normalized function-call envelopes, per-tool permissions, optional approval gates, cooperative cancellation, timeouts, output limits, secret redaction and JSONL audit records. It is deliberately not connected to a model conversation loop yet. There are no bundled shell, filesystem or network tools. Training serialization, runtime integration and evaluation remain open.
+**Progress:** The canonical dataset normalizer now preserves tool schemas separately from metadata and includes them in duplicate fingerprints. Tokenizer training includes tool-call and tool-schema text. The SFT path preserves the `tools` column and validates call IDs, tool names, tool responses and schema availability. A registered-tool allowlist, bounded JSON Schema subset validator, normalized function-call parser, per-tool permissions, optional approval gates, cancellation, timeouts, output limits, secret redaction and JSONL audit records are implemented. A bounded conversation loop routes every call through the broker, and an optional Ollama adapter speaks the local `/api/chat` protocol. Mocked tests cover the loop and adapter; real local Ollama and GPU end-to-end smoke tests remain open. There are no bundled shell, filesystem or network tools.
 
-- [x] Define the canonical conversational dataset format for ordinary messages.
+- [x] Define the canonical conversational dataset format and preserve tool schemas.
+- [x] Include tool calls and tool schemas in tokenizer training.
+- [x] Preserve assistant tool-call messages, call IDs, tool responses and schemas through SFT validation.
 - [x] Implement a bounded parser for normalized function-call envelopes.
 - [x] Build a separate safe tool runtime broker with schema validation, permissions, approval, cancellation and audit.
-- [ ] Preserve assistant tool-call messages, call IDs, tool responses and schemas through the training serializer.
-- [ ] Add examples for tool selection, argument construction, multi-step workflows and tool-error recovery.
-- [ ] Connect the broker to an inference conversation loop without allowing model text to bypass it.
-- [ ] Add a small, safe initial set of read-only tool adapters.
+- [x] Connect the broker to a bounded inference conversation loop.
+- [x] Add an optional local Ollama generation adapter.
+- [ ] Add a real local Ollama integration smoke test with a tool-capable model.
+- [ ] Add a small, safe initial set of read-only tool adapters and their UI permission controls.
 - [ ] Add tool-use evaluation sets and regression tests.
 
 **Acceptance remains open:** a model must be trained and evaluated on a controlled tool-use task; model output alone must never directly execute a tool; the broker must validate schemas and permissions before any adapter runs.
