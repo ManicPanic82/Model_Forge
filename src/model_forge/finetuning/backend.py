@@ -64,8 +64,8 @@ def validate_conversation_dataset(dataset: Any, label: str) -> Any:
             except json.JSONDecodeError as exc:
                 raise ValueError(f"{label} record {index} has invalid tools JSON: {exc}") from exc
         if raw_tools is not None:
-            if not isinstance(raw_tools, list) or not raw_tools:
-                raise ValueError(f"{label} record {index} tools must be a non-empty list.")
+            if not isinstance(raw_tools, list):
+                raise ValueError(f"{label} record {index} tools must be a list.")
             for definition in raw_tools:
                 if not isinstance(definition, dict):
                     raise ValueError(f"{label} record {index} has a malformed tool definition.")

@@ -87,10 +87,14 @@ def test_conversation_dataset_discards_metadata_and_keeps_messages():
     assert cleaned[0]["messages"][1]["content"] == "answer"
 
 
-def test_conversation_dataset_rejects_tool_calls_until_tool_training_phase():
+def test_conversation_dataset_rejects_tool_calls_without_tool_schemas():
     dataset = FakeDataset([{
         "messages": [
-            {"role": "assistant", "content": None, "tool_calls": [{"id": "call-1"}]},
+            {"role": "assistant", "content": None, "tool_calls": [{
+                "id": "call-1",
+                "type": "function",
+                "function": {"name": "weather", "arguments": {}},
+            }]},
         ],
         "metadata": {},
     }])
@@ -98,9 +102,56 @@ def test_conversation_dataset_rejects_tool_calls_until_tool_training_phase():
     try:
         validate_conversation_dataset(dataset, "Training")
     except ValueError as exc:
-        assert "Phase 7" in str(exc)
+        assert "no tools schema column" in str(exc)
     else:
-        raise AssertionError("Expected tool-call dataset to be rejected.")
+        raise AssertionError("Expected tool-call data without schemas to be rejected.")
+
+
+def test_conversation_dataset_preserves_valid_tool_call_sequences():
+    tools = [{
+        "type": "function",
+        "function": {
+            "name": "weather",
+            "parameters": {"type": "object", "properties": {"city": {"type": "string"}}},
+        },
+    }]
+    calls = [{
+        "id": "call-1",
+        "type": "function",
+        "function": {"name": "weather", "arguments": {"city": "London"}},
+    }]
+    dataset = FakeDataset([{
+        "messages": [
+            {"role": "user", "content": "Weather in London?"},
+            {"role": "assistant", "content": None, "tool_calls": calls},
+            {"role": "tool", "tool_call_id": "call-1", "name": "weather", "content": "Rain"},
+            {"role": "assistant", "content": "It is raining."},
+        ],
+        "tools": tools,
+        "metadata": {"source": "unit"},
+    }], ["messages", "tools", "metadata"])
+
+    cleaned = validate_conversation_dataset(dataset, "Training")
+
+    assert cleaned.column_names == ["messages", "tools"]
+    assert cleaned[0]["messages"][1]["tool_calls"] == calls
+    assert cleaned[0]["tools"] == tools
+
+
+def test_conversation_dataset_rejects_unmatched_tool_response():
+    dataset = FakeDataset([{
+        "messages": [
+            {"role": "tool", "tool_call_id": "missing", "content": "result"},
+            {"role": "assistant", "content": "Done."},
+        ],
+        "tools": [],
+    }], ["messages", "tools"])
+    try:
+        validate_conversation_dataset(dataset, "Training")
+    except ValueError as exc:
+        assert "without a matching call" in str(exc)
+    else:
+        raise AssertionError("Expected an orphan tool response to be rejected.")
 
 
 
