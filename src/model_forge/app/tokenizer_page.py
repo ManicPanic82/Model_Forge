@@ -85,9 +85,14 @@ class TokenizerPage(QWidget):
             self._sync_workspace_source()
 
     def _sync_workspace_source(self) -> None:
-        if not self._workspace or not self._workspace.has("train_split_path"):
+        if not self._workspace:
             return
         current = self.source.text()
+        if not self._workspace.has("train_split_path"):
+            if current in {self._auto_source_path, "No training split selected"}:
+                self.source.setText("No training split selected")
+                self._auto_source_path = ""
+            return
         if current not in {self._auto_source_path, "No training split selected"}:
             return
         path = self._workspace.train_split_path
