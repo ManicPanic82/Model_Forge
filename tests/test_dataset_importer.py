@@ -50,3 +50,29 @@ def test_import_rejects_directory_with_actionable_message(tmp_path):
     folder.mkdir()
     with pytest.raises(DatasetImportError, match="folder was selected instead of a dataset file"):
         import_dataset(folder, tmp_path / "imports")
+
+
+def test_parquet_import_uses_datasets_loader(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    calls = {}
+
+    def fake_load_dataset(builder, **kwargs):
+        calls["builder"] = builder
+        calls.update(kwargs)
+        return iter([{"text": "parquet row"}])
+
+    monkeypatch.setitem(sys.modules, "datasets", SimpleNamespace(load_dataset=fake_load_dataset))
+    source = tmp_path / "sample.parquet"
+    source.write_bytes(b"fake parquet payload")
+    result = import_dataset(source, tmp_path / "imports")
+
+    assert calls == {
+        "builder": "parquet",
+        "data_files": {"train": str(source.resolve())},
+        "split": "train",
+        "streaming": True,
+    }
+    assert result.rows_written == 1
+    assert json.loads(result.output_path.read_text(encoding="utf-8")) == {"text": "parquet row"}
