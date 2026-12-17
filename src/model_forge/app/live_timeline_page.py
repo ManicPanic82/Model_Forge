@@ -103,7 +103,7 @@ class LiveTimelinePage(QWidget):
     def _append_event(self, message: str) -> None:
         scroll_bar = self.events.verticalScrollBar()
         previous_value = scroll_bar.value()
-        self._append_event(message)
+        self.events.appendPlainText(message)
         if self.auto_scroll_events.isChecked():
             scroll_bar.setValue(scroll_bar.maximum())
         else:
