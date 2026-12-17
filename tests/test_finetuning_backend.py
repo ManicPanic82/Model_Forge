@@ -311,6 +311,9 @@ def test_full_lora_fp16_still_requires_compute_capability_seven(tmp_path):
         def is_available(self):
             return True
 
+        def device_count(self):
+            return 1
+
         def set_device(self, index):
             self.selected = index
 
