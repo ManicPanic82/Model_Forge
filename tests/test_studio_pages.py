@@ -55,3 +55,100 @@ def test_tokenizer_page_displays_tokenizer_completion(qtbot):
     assert "Tokenizer training complete" in report
     assert "Vocabulary: 8,192" in report
     assert "C:/tokenizer/tokenizer.json" in report
+
+
+
+def test_tokenizer_page_selects_tokenizer_file_and_validates_before_queueing(
+    qtbot, tmp_path, monkeypatch
+):
+    import hashlib
+    import json
+
+    from PySide6.QtWidgets import QFileDialog
+
+    tokenizer_dir = tmp_path / "trained-tokenizer"
+    tokenizer_dir.mkdir()
+    tokenizer_json = tokenizer_dir / "tokenizer.json"
+    tokenizer_json.write_text('{"model": {}}', encoding="utf-8")
+    digest = hashlib.sha256(tokenizer_json.read_bytes()).hexdigest()
+    (tokenizer_dir / "manifest.json").write_text(
+        json.dumps({"actual_vocab_size": 8192, "tokenizer_sha256": digest}),
+        encoding="utf-8",
+    )
+    dataset = tmp_path / "train.jsonl"
+    dataset.write_text('{"text": "hello"}\\n', encoding="utf-8")
+
+    class FakeJobs:
+        def __init__(self):
+            from PySide6.QtCore import QObject, Signal
+
+            class Signals(QObject):
+                job_succeeded = Signal(str, object)
+                job_failed = Signal(str, str)
+
+            self.signals = Signals()
+            self.job_succeeded = self.signals.job_succeeded
+            self.job_failed = self.signals.job_failed
+            self.submitted = []
+
+        def submit(self, name, operation):
+            self.submitted.append((name, operation))
+            return "stream-job"
+
+    jobs = FakeJobs()
+    page = TokenizerPage(jobs)
+    qtbot.addWidget(page)
+    page.source.setText(str(dataset))
+    monkeypatch.setattr(
+        QFileDialog,
+        "getOpenFileName",
+        lambda *args, **kwargs: (str(tokenizer_json), "Model Forge tokenizer (tokenizer.json)"),
+    )
+
+    page.start_token_stream()
+
+    assert len(jobs.submitted) == 1
+    assert "Tokenizer verified" in page.report.toPlainText()
+    assert f"Tokenizer directory: {tokenizer_dir}" in page.report.toPlainText()
+    assert "Vocabulary: 8,192" in page.report.toPlainText()
+
+
+def test_tokenizer_page_rejects_invalid_tokenizer_before_queueing(qtbot, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog
+
+    dataset = tmp_path / "train.jsonl"
+    dataset.write_text('{"text": "hello"}\\n', encoding="utf-8")
+    wrong_file = tmp_path / "wrong.json"
+    wrong_file.write_text("{}", encoding="utf-8")
+
+    class FakeJobs:
+        def __init__(self):
+            from PySide6.QtCore import QObject, Signal
+
+            class Signals(QObject):
+                job_succeeded = Signal(str, object)
+                job_failed = Signal(str, str)
+
+            self.signals = Signals()
+            self.job_succeeded = self.signals.job_succeeded
+            self.job_failed = self.signals.job_failed
+            self.submitted = []
+
+        def submit(self, name, operation):
+            self.submitted.append((name, operation))
+            return "stream-job"
+
+    jobs = FakeJobs()
+    page = TokenizerPage(jobs)
+    qtbot.addWidget(page)
+    page.source.setText(str(dataset))
+    monkeypatch.setattr(
+        QFileDialog,
+        "getOpenFileName",
+        lambda *args, **kwargs: (str(wrong_file), "JSON (*.json)"),
+    )
+
+    page.start_token_stream()
+
+    assert jobs.submitted == []
+    assert "Select the tokenizer.json file itself" in page.report.toPlainText()
