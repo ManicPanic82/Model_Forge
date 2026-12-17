@@ -51,6 +51,7 @@ The interface exposes this as a guided workflow with artifact hand-off between s
 - [Tool-use design](TOOL_USE.md)
 - [Export strategy](EXPORT_STRATEGY.md)
 - [Exporting from Model Forge](EXPORTING.md)
+- [Native inference API](INFERENCE.md)
 - [Testing strategy](TESTING_STRATEGY.md)
 - [Architecture decisions](DECISIONS.md)
 
@@ -76,79 +77,36 @@ The optional training, dataset and tokenizer dependencies are deliberately not i
 
 Every feature must earn its place by improving model quality, workflow clarity, reproducibility or deployment reliability. Avoid unnecessary dependencies and avoid building a second implementation of an optimisation that a mature backend already provides.
 
-
 ### GPU telemetry and precision benchmarking
 
-On CUDA training runs, Model Forge optionally polls `nvidia-smi` on a background
-thread (once per second). The Live Optimisation Timeline reports visible GPUs
-by UUID with utilisation, temperature, power and memory where the driver
-provides those fields. Telemetry is best-effort and never blocks training;
-it does not assume that CUDA device indices match NVIDIA-SMI ordering.
+On CUDA training runs, Model Forge optionally polls `nvidia-smi` on a background thread (once per second). The Live Optimisation Timeline reports visible GPUs by UUID with utilisation, temperature, power and memory where the driver provides those fields. Telemetry is best-effort and never blocks training; it does not assume that CUDA device indices match NVIDIA-SMI ordering.
 
-For a controlled FP32 versus FP16 comparison on a CUDA device, install the
-training extra and run:
+For a controlled FP32 versus FP16 comparison on a CUDA device, install the training extra and run:
 
 ```powershell
 python scripts/benchmark_precision.py --device cuda:0 --steps 30 --warmup 5
 ```
 
-The benchmark uses the same model configuration, seed, batch and sequence
-length for both runs and reports throughput, peak allocated VRAM and final
-loss. Use an FP32 architecture config. It does not automatically change the
-training default: compare results on the target GPU before choosing a mode.
-
+The benchmark uses the same model configuration, seed, batch and sequence length for both runs and reports throughput, peak allocated VRAM and final loss. Use an FP32 architecture config. It does not automatically change the training default: compare results on the target GPU before choosing a mode.
 
 ### Hardware-aware Training Advisor and preflight
 
-The Training Advisor reads the JSON output from `scripts/benchmark_matrix.py` and
-matches records against the exact GPU name, compute capability, model parameter
-count, context length and precision. It chooses the fastest completed, finite-loss
-case that leaves a memory reserve of at least 512 MiB or 10% of physical VRAM,
-whichever is larger. A benchmark result is evidence for that exact workload, not
-a universal guarantee.
+The Training Advisor reads the JSON output from `scripts/benchmark_matrix.py` and matches records against the exact GPU name, compute capability, model parameter count, context length and precision. It chooses the fastest completed, finite-loss case that leaves a memory reserve of at least 512 MiB or 10% of physical VRAM, whichever is larger. A benchmark result is evidence for that exact workload, not a universal guarantee.
 
-Unknown combinations are labelled **estimated**. The advisor reports a static
-training-state memory floor (weights, gradients and Adam state) but explicitly
-excludes activations, temporary workspaces and allocator overhead. Estimates are
-not marked safe to launch.
+Unknown combinations are labelled **estimated**. The advisor reports a static training-state memory floor (weights, gradients and Adam state) but explicitly excludes activations, temporary workspaces and allocator overhead. Estimates are not marked safe to launch.
 
-Training Studio runs a disposable synthetic forward/backward/optimizer step by
-default before the actual scratch-training run. It reports measured peak allocated
-memory and blocks the real run if no safe fallback passes. It first retries with activation
-checkpointing enabled and then progressively smaller micro-batches, applying the
-first configuration that passes. The selected fallback is reported and copied
-back into Training Studio before the real run starts.
-The disposable model is discarded and the random seed is reset before actual model
-initialisation, so the preflight does not alter the run's initial weights or
-checkpoint lineage.
+Training Studio runs a disposable synthetic forward/backward/optimizer step by default before the actual scratch-training run. It reports measured peak allocated memory and blocks the real run if no safe fallback passes. It first retries with activation checkpointing enabled and then progressively smaller micro-batches, applying the first configuration that passes. The selected fallback is reported and copied back into Training Studio before the real run starts. The disposable model is discarded and the random seed is reset before actual model initialisation, so the preflight does not alter the run's initial weights or checkpoint lineage.
 
-To use the advisor, open its tab, select the saved architecture JSON and the
-benchmark matrix JSON, choose the context length and precision, then analyse.
-The first hardware profile is intentionally exact-device only; results from a
-different GPU or compute capability are not silently transferred.
+To use the advisor, open its tab, select the saved architecture JSON and the benchmark matrix JSON, choose the context length and precision, then analyse. The first hardware profile is intentionally exact-device only; results from a different GPU or compute capability are not silently transferred.
 
 ### Workload matrix benchmark
 
-For a broader, repeated comparison of model scale, context length, batch size,
-precision and activation checkpointing, run:
+For a broader, repeated comparison of model scale, context length, batch size, precision and activation checkpointing, run:
 
 ```powershell
 python scripts/benchmark_matrix.py --device cuda:0 --output benchmark-matrix.json
 ```
 
-The default sweep covers the 9M and approximately 25M parameter presets,
-sequence lengths 128/256/512, batch sizes 1/2, FP32/FP16, and activation
-checkpointing off/on, with two repetitions per case. Expand it deliberately,
-for example with `--model-sizes 9m,25m,50m --sequence-lengths 128,256,512,1024
---batch-sizes 1,2,4 --repeats 3`. Larger sweeps can take substantial time.
-Cases that exceed available memory or are unsupported are recorded as skipped;
-the JSON report is updated after each case so partial results survive an
-interruption. It records medians, peak allocated VRAM, loss finiteness and
-best-effort NVIDIA-SMI utilisation samples.
+The default sweep covers the 9M and approximately 25M parameter presets, sequence lengths 128/256/512, batch sizes 1/2, FP32/FP16, and activation checkpointing off/on, with two repetitions per case. Expand it deliberately, for example with `--model-sizes 9m,25m,50m --sequence-lengths 128,256,512,1024 --batch-sizes 1,2,4 --repeats 3`. Larger sweeps can take substantial time. Cases that exceed available memory or are unsupported are recorded as skipped; the JSON report is updated after each case so partial results survive an interruption. It records medians, peak allocated VRAM, loss finiteness and best-effort NVIDIA-SMI utilisation samples.
 
-Initial GTX 1660 baseline (9.26M parameters, batch 2, sequence 128, 30 measured
-steps after 5 warmups): FP32 4,943 tokens/sec and 204.94 MiB peak allocated;
-FP16 4,587 tokens/sec and 204.63 MiB. FP16 was about 7.2% slower with negligible
-memory reduction in this small workload. This is a single short run, not a
-general conclusion for larger models. Keep FP32 as the default pending the
-matrix results.
+Initial GTX 1660 baseline (9.26M parameters, batch 2, sequence 128, 30 measured steps after 5 warmups): FP32 4,943 tokens/sec and 204.94 MiB peak allocated; FP16 4,587 tokens/sec and 204.63 MiB. FP16 was about 7.2% slower with negligible memory reduction in this small workload. This is a single short run, not a general conclusion for larger models. Keep FP32 as the default pending the matrix results.
