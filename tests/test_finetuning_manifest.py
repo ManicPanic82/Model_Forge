@@ -89,3 +89,29 @@ def test_sha256_file_supports_cancellation(tmp_path):
         assert "cancelled" in str(exc).lower()
     else:
         raise AssertionError("Expected the provenance scan to be cancelled.")
+
+
+
+def test_manifest_progress_is_monotonic_across_dataset_and_model_hashes(tmp_path):
+    model = _model_directory(tmp_path / "base")
+    train = tmp_path / "train.jsonl"
+    validation = tmp_path / "validation.jsonl"
+    train.write_text('{"messages":[{"role":"assistant","content":"hello"}]}\n', encoding="utf-8")
+    validation.write_text('{"messages":[{"role":"assistant","content":"world"}]}\n', encoding="utf-8")
+    config = FineTuningConfig(
+        base_model=str(model),
+        train_dataset=train,
+        validation_dataset=validation,
+        output_dir=tmp_path / "run",
+    )
+    updates = []
+
+    build_finetuning_manifest(
+        config,
+        package_versions={},
+        progress=lambda percent, message: updates.append(percent),
+    )
+
+    assert updates
+    assert updates == sorted(updates)
+    assert updates[-1] == 100
