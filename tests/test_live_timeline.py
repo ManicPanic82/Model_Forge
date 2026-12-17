@@ -67,3 +67,18 @@ def test_live_timeline_caps_plot_history(qtbot):
     assert len(page._training_losses) == page.MAX_PLOT_POINTS
     assert page._training_steps[0] == 26
     assert page._training_steps[-1] == page.MAX_PLOT_POINTS + 25
+
+
+def test_loss_chart_ignores_non_finite_values_and_keeps_coordinates(qtbot):
+    chart = LossChart()
+    qtbot.addWidget(chart)
+    chart.set_series(
+        [3.0, float("nan"), 1.0, float("inf")],
+        [float("-inf"), 2.0],
+        [10, 20, 30, 40],
+        [15, 25],
+    )
+    assert chart.training == [3.0, 1.0]
+    assert chart.training_steps == [10, 30]
+    assert chart.validation == [2.0]
+    assert chart.validation_steps == [25]
