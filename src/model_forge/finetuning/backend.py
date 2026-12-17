@@ -143,8 +143,13 @@ def _selected_device(config: FineTuningConfig, torch: Any) -> tuple[tuple[int, i
     torch.cuda.set_device(config.device_index)
     capability = tuple(int(value) for value in torch.cuda.get_device_capability(config.device_index))
     device = torch.device(f"cuda:{config.device_index}")
-    if config.method == "qlora" and capability < (6, 0):
-        raise ValueError("bitsandbytes NF4/FP4 requires NVIDIA compute capability 6.0 or newer.")
+    if config.method == "qlora":
+        if capability < (6, 0):
+            raise ValueError("bitsandbytes NF4/FP4 requires NVIDIA compute capability 6.0 or newer.")
+        if config.precision == "fp16":
+            # bitsandbytes supports FP16 compute on CC 6.0+, even where the
+            # standard full-precision LoRA path uses the stricter CC 7.0 gate.
+            return capability, device
     if config.backend == "unsloth" and capability < (7, 0):
         raise ValueError("Unsloth requires NVIDIA compute capability 7.0 or newer.")
     resolve_precision(config.precision, device, compute_capability=capability, torch_module=torch)
