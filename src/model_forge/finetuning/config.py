@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import re
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -50,14 +51,20 @@ class FineTuningConfig:
     )
     assistant_only_loss: bool = False
     packing: bool = False
+    seed: int = 42
+    warmup_ratio: float = 0.03
+    weight_decay: float = 0.01
+    max_grad_norm: float = 1.0
 
     def validate(self) -> list[str]:
         errors: list[str] = []
-        if not self.base_model.strip():
+        if not isinstance(self.base_model, str) or not self.base_model.strip():
             errors.append("A Hub model ID or local base-model directory is required.")
         else:
             base_path = Path(self.base_model).expanduser()
-            if not base_path.exists() and (
+            if base_path.exists() and not base_path.is_dir():
+                errors.append("A local base model must be a directory containing config and weights.")
+            elif not base_path.exists() and (
                 not self.revision or not _HUB_REVISION.fullmatch(self.revision)
             ):
                 errors.append(
@@ -77,8 +84,8 @@ class FineTuningConfig:
             errors.append("Gradient accumulation steps must be positive.")
         if not 0 < self.learning_rate <= 0.1:
             errors.append("Learning rate must be greater than zero and no more than 0.1.")
-        if self.num_train_epochs <= 0:
-            errors.append("Training epochs must be greater than zero.")
+        if not math.isfinite(self.num_train_epochs) or self.num_train_epochs <= 0:
+            errors.append("Training epochs must be a finite value greater than zero.")
         if self.max_steps == 0 or self.max_steps < -1:
             errors.append("Maximum steps must be -1 (epoch-based) or a positive integer.")
         if self.logging_steps < 1 or self.save_steps < 1 or self.eval_steps < 1:
@@ -91,10 +98,20 @@ class FineTuningConfig:
             errors.append("LoRA rank must be between 1 and 256.")
         if self.lora_alpha < 1:
             errors.append("LoRA alpha must be positive.")
-        if not 0 <= self.lora_dropout < 1:
+        if not math.isfinite(self.lora_dropout) or not 0 <= self.lora_dropout < 1:
             errors.append("LoRA dropout must be in the range [0, 1).")
-        if not self.target_modules or any(not item.strip() for item in self.target_modules):
+        if not self.target_modules or any(
+            not isinstance(item, str) or not item.strip() for item in self.target_modules
+        ):
             errors.append("At least one non-empty LoRA target module is required.")
+        if self.seed < 0:
+            errors.append("Random seed cannot be negative.")
+        if not math.isfinite(self.warmup_ratio) or not 0 <= self.warmup_ratio < 1:
+            errors.append("Warmup ratio must be in the range [0, 1).")
+        if not math.isfinite(self.weight_decay) or self.weight_decay < 0:
+            errors.append("Weight decay must be a finite non-negative value.")
+        if not math.isfinite(self.max_grad_norm) or self.max_grad_norm <= 0:
+            errors.append("Maximum gradient norm must be a finite positive value.")
 
         train_path = Path(self.train_dataset).expanduser()
         if train_path.suffix.lower() not in {".jsonl", ".ndjson"} or not train_path.is_file():
