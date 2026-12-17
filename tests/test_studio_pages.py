@@ -328,3 +328,74 @@ def test_training_page_preserves_manual_input_when_workspace_changes(qtbot, tmp_
     workspace.set_dataset_import(tmp_path / "new-records.jsonl")
 
     assert page.config_path.text() == str(manual_config)
+
+
+
+def test_tokenizer_page_switches_workspace_splits_and_gates_training_navigation(qtbot, tmp_path):
+    from PySide6.QtCore import QSettings
+
+    workspace = WorkspaceState(QSettings(str(tmp_path / "tokenizer-workspace.ini"), QSettings.Format.IniFormat))
+    train = tmp_path / "arbitrary-a.jsonl"
+    validation = tmp_path / "arbitrary-b.jsonl"
+    manifest = tmp_path / "prepared-manifest.json"
+    for path in (train, validation, manifest):
+        path.write_text("{}", encoding="utf-8")
+    workspace.set_prepared_dataset({
+        "manifest_path": manifest,
+        "split_paths": {"train": train, "validation": validation},
+    })
+    page = TokenizerPage(JobManager(QThreadPool()), workspace=workspace)
+    qtbot.addWidget(page)
+
+    assert page.source.text() == str(train.resolve())
+    assert page.use_train_button.isEnabled()
+    assert page.use_validation_button.isEnabled()
+    page.use_workspace_split("validation")
+    assert page.source.text() == str(validation.resolve())
+    page.use_workspace_split("train")
+    assert page.source.text() == str(train.resolve())
+
+    stream = tmp_path / "train.bin"
+    stream.touch()
+    navigations = []
+    page.navigation_requested.connect(navigations.append)
+    page._stream_job_id = "train-stream"
+    page._stream_source_path = str(train.resolve())
+    page._on_success("train-stream", {
+        "token_stream": str(stream),
+        "token_count": 1234,
+        "vocab_size": 8192,
+        "metadata_path": str(tmp_path / "train-metadata.json"),
+    })
+
+    assert workspace.train_token_stream_path == str(stream.resolve())
+    assert page.source.text() == str(validation.resolve())
+    assert page.next_step_button.text() == "Prepare validation token stream"
+    assert navigations == []
+
+
+def test_tokenizer_manual_source_is_not_overwritten_by_workspace_changes(qtbot, tmp_path):
+    from PySide6.QtCore import QSettings
+
+    workspace = WorkspaceState(QSettings(str(tmp_path / "manual-source.ini"), QSettings.Format.IniFormat))
+    train = tmp_path / "train.jsonl"
+    manual = tmp_path / "manual.jsonl"
+    manifest = tmp_path / "manifest.json"
+    for path in (train, manual, manifest):
+        path.touch()
+    workspace.set_prepared_dataset({"manifest_path": manifest, "split_paths": {"train": train}})
+    page = TokenizerPage(JobManager(QThreadPool()), workspace=workspace)
+    qtbot.addWidget(page)
+
+    page.source.setText(str(manual.resolve()))
+    page._manual_source = True
+    replacement_manifest = tmp_path / "replacement-manifest.json"
+    replacement_manifest.touch()
+    replacement_train = tmp_path / "replacement-train.jsonl"
+    replacement_train.touch()
+    workspace.set_prepared_dataset({
+        "manifest_path": replacement_manifest,
+        "split_paths": {"train": replacement_train},
+    })
+
+    assert page.source.text() == str(manual.resolve())
