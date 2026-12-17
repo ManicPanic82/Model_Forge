@@ -82,7 +82,10 @@ def fingerprint_local_model(
     for path in files:
         relative = path.relative_to(root).as_posix()
         file_start = progress_start + int(progress_span * completed_bytes / total_bytes)
-        file_span = max(1, int(progress_span * path.stat().st_size / total_bytes))
+        file_end = progress_start + int(
+            progress_span * (completed_bytes + path.stat().st_size) / total_bytes
+        )
+        file_span = max(0, file_end - file_start)
         file_digest = sha256_file(
             path,
             cancel_event=cancel_event,
@@ -101,7 +104,10 @@ def fingerprint_local_model(
         overall.update(file_digest.encode("ascii"))
         completed_bytes += size
         if progress is not None:
-            progress(int(100 * completed_bytes / total_bytes), f"Fingerprinted {relative}")
+            progress(
+                progress_start + int(progress_span * completed_bytes / total_bytes),
+                f"Fingerprinted {relative}",
+            )
 
     return {
         "path": str(root),
