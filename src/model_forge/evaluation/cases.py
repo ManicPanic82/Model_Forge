@@ -16,6 +16,7 @@ class EvaluationCase:
     messages: list[dict[str, Any]]
     expected_text: str | None = None
     expected_json: Any = None
+    has_expected_json: bool = False
     expected_tool_calls: list[dict[str, Any]] | None = None
     tools: list[dict[str, Any]] | None = None
 
@@ -123,6 +124,7 @@ def load_evaluation_dataset(path: str | Path, *, max_cases: int = 10_000) -> Eva
                 messages=messages,
                 expected_text=expected_text,
                 expected_json=expected_json,
+                has_expected_json="expected_json" in record,
                 expected_tool_calls=expected_calls,
                 tools=tools or [],
             ))

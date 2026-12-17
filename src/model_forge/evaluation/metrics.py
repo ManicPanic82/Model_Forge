@@ -70,9 +70,14 @@ def score_text(prediction: str, reference: str) -> dict[str, float]:
 
 def score_json(prediction: str, expected: Any) -> dict[str, Any]:
     try:
-        parsed = json.loads(prediction)
+        parsed = json.loads(
+            prediction,
+            parse_constant=lambda value: (_ for _ in ()).throw(
+                ValueError(f"Non-standard JSON constant {value!r} is not allowed.")
+            ),
+        )
         valid = True
-    except (json.JSONDecodeError, TypeError):
+    except (json.JSONDecodeError, TypeError, ValueError):
         parsed = None
         valid = False
     return {

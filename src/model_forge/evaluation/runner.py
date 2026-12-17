@@ -63,7 +63,6 @@ def run_evaluation(
     predictions_path = run_dir / "predictions.jsonl"
     report_path = run_dir / "report.json"
     started_at = _timestamp()
-    records: list[dict[str, Any]] = []
     category_values: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
     completed = failed = 0
     status = "completed"
@@ -82,7 +81,9 @@ def run_evaluation(
                 response = generator.generate(case.messages, case.tools or [], cancel_event)
                 if not isinstance(response, dict) or response.get("role") != "assistant":
                     raise ValueError("Generation adapter returned an invalid assistant message.")
-                content = response.get("content") or ""
+                content = response.get("content")
+                if content is None:
+                    content = ""
                 if not isinstance(content, str):
                     raise ValueError("Generation adapter returned non-text content.")
                 raw_calls = response.get("tool_calls") or []
@@ -96,7 +97,7 @@ def run_evaluation(
                 metrics: dict[str, Any] = {}
                 if case.expected_text is not None:
                     metrics.update(score_text(content, case.expected_text))
-                if case.expected_json is not None or case.expected_json is None and "expected_json" in case.__dict__:
+                if case.has_expected_json:
                     metrics.update(score_json(content, case.expected_json))
                 if case.expected_tool_calls is not None:
                     metrics.update(
@@ -107,7 +108,7 @@ def run_evaluation(
                 for key, value in metrics.items():
                     if isinstance(value, (int, float)):
                         category_values[case.category][key].append(float(value))
-            except (Exception,) as exc:
+            except Exception as exc:
                 case_record["status"] = "failed"
                 case_record["error"] = f"{type(exc).__name__}: {exc}"
                 failed += 1
@@ -138,6 +139,8 @@ def run_evaluation(
     }
     if failed and completed == 0 and status == "completed":
         status = "failed"
+    elif failed and completed and status == "completed":
+        status = "completed_with_errors"
     report = {
         "schema_version": 1,
         "run_id": run_id,
@@ -155,7 +158,7 @@ def run_evaluation(
             "aggregate": aggregate,
             "by_category": metrics_summary,
         },
-        "config": config or {},
+        "config": _redact(config or {}),
         "environment": {
             "python": platform.python_version(),
             "platform": platform.platform(),
