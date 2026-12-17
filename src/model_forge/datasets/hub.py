@@ -89,7 +89,7 @@ def import_hub_dataset(
             "schema_version": 1,
             "dataset_id": dataset_id_out,
             "source": "huggingface_hub",
-            "dataset_id": identifier,
+            "source_dataset_id": identifier,
             "configuration": configuration or None,
             "split": split,
             "imported_at": datetime.now(timezone.utc).isoformat(),
