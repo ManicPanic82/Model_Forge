@@ -28,6 +28,8 @@ def test_hub_import_streams_and_respects_record_limit(tmp_path, monkeypatch):
     manifest = json.loads(result.manifest_path.read_text(encoding="utf-8"))
     assert manifest["license"] == "apache-2.0"
     assert manifest["max_records"] == 1
+    assert manifest["dataset_id"] == result.dataset_id
+    assert manifest["source_dataset_id"] == "org/sample"
 
 
 def test_hub_import_sanitizes_split_for_output_path(tmp_path, monkeypatch):
