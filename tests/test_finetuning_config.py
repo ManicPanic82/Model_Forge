@@ -6,8 +6,8 @@ def _make_config(tmp_path, **overrides):
     base.mkdir()
     train = tmp_path / "train.jsonl"
     validation = tmp_path / "validation.jsonl"
-    train.write_text('{"messages":[{"role":"assistant","content":"hi"}]}\\n', encoding="utf-8")
-    validation.write_text('{"messages":[{"role":"assistant","content":"hello"}]}\\n', encoding="utf-8")
+    train.write_text('{"messages":[{"role":"assistant","content":"hi"}]}\n', encoding="utf-8")
+    validation.write_text('{"messages":[{"role":"assistant","content":"hello"}]}\n', encoding="utf-8")
     values = {
         "base_model": str(base),
         "train_dataset": train,
@@ -61,7 +61,7 @@ def test_finetuning_config_rejects_output_inside_base_model(tmp_path):
     base = tmp_path / "base-model"
     base.mkdir()
     train = tmp_path / "train.jsonl"
-    train.write_text('{"messages":[{"role":"assistant","content":"hi"}]}\\n', encoding="utf-8")
+    train.write_text('{"messages":[{"role":"assistant","content":"hi"}]}\n', encoding="utf-8")
     config = FineTuningConfig(
         base_model=str(base),
         train_dataset=train,
