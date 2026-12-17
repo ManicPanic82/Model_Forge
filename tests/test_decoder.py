@@ -107,3 +107,13 @@ def test_activation_checkpointing_can_be_disabled():
     model.gradient_checkpointing_enable()
     model.gradient_checkpointing_disable()
     assert not model.gradient_checkpointing
+
+
+def test_rope_tables_are_shared_and_have_expected_shape():
+    from model_forge.models.decoder import _build_rope_cache
+
+    cos, sin = _build_rope_cache(12, 16, 10000.0, torch.device("cpu"), torch.float32)
+    assert cos.shape == (1, 1, 12, 16)
+    assert sin.shape == (1, 1, 12, 16)
+    assert torch.allclose(cos[..., 0, :], torch.ones_like(cos[..., 0, :]))
+    assert torch.allclose(sin[..., 0, :], torch.zeros_like(sin[..., 0, :]))
