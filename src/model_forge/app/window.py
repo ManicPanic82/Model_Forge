@@ -1,8 +1,6 @@
 """Main desktop window and guided workflow navigation."""
 from __future__ import annotations
 
-from pathlib import Path
-
 from PySide6.QtWidgets import (
     QLabel, QMainWindow, QPushButton, QTabWidget, QVBoxLayout, QWidget,
 )
@@ -31,7 +29,7 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(900, 600)
 
         self.job_manager = JobManager(parent=self)
-        self.workspace = WorkspaceState(self)
+        self.workspace = WorkspaceState()
         tabs = QTabWidget()
         tabs.setDocumentMode(True)
         self.tabs = tabs
@@ -97,7 +95,6 @@ class MainWindow(QMainWindow):
         ]
         for label, key, _target in steps:
             row = QLabel()
-            row.setTextInteractionFlags(row.textInteractionFlags())
             row.setStyleSheet(
                 "QLabel { padding: 10px 12px; border: 1px solid palette(mid); "
                 "border-radius: 6px; }"
