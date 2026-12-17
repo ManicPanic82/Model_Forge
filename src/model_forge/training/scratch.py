@@ -234,17 +234,24 @@ def train_scratch_model(
         history = list(checkpoint.get("history", []))[-2000:]
         # Discard metric rows from work performed after this checkpoint.
         if metrics_path.is_file():
-            retained = []
-            for line in metrics_path.read_text(encoding="utf-8").splitlines():
-                try:
-                    metric = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                if int(metric.get("step", 0)) <= start_step:
-                    retained.append(json.dumps(metric, sort_keys=True))
-            metrics_path.write_text(
-                "".join(line + "\n" for line in retained), encoding="utf-8"
-            )
+            # Stream the retained history to a temporary file. A long run may
+            # have a large metrics log, so never load the whole file into RAM.
+            retained_path = metrics_path.with_name(metrics_path.name + ".tmp")
+            try:
+                with metrics_path.open("r", encoding="utf-8") as source_handle, retained_path.open(
+                    "w", encoding="utf-8", newline="\\n"
+                ) as retained_handle:
+                    for line in source_handle:
+                        try:
+                            metric = json.loads(line)
+                        except json.JSONDecodeError:
+                            continue
+                        if int(metric.get("step", 0)) <= start_step:
+                            retained_handle.write(json.dumps(metric, sort_keys=True) + "\\n")
+                    retained_handle.flush()
+                os.replace(retained_path, metrics_path)
+            finally:
+                retained_path.unlink(missing_ok=True)
 
     def save_checkpoint(step: int) -> None:
         state = {
