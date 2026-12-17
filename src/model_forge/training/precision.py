@@ -58,7 +58,10 @@ def resolve_precision(
             mode, "fp16", f"CUDA compute capability {compute_capability[0]}.{compute_capability[1]} supports the FP16 path.",
             True,
         )
-    supported = bool(torch_module.cuda.is_bf16_supported())
+    # PyTorch's BF16 capability probe uses the current CUDA device. Keep it
+    # aligned with the explicitly selected device rather than cuda:0 by default.
+    with torch_module.cuda.device(device):
+        supported = bool(torch_module.cuda.is_bf16_supported())
     if not supported:
         raise ValueError("This CUDA device/runtime does not report BF16 support.")
     return PrecisionDecision(mode, "bf16", "PyTorch reports CUDA BF16 support.", False)

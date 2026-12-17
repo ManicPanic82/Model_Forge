@@ -123,3 +123,29 @@ def test_grad_scaler_is_created_on_selected_cuda_device():
     scaler = create_grad_scaler(decision, "cuda:1", torch_module=FakeTorch)
     assert isinstance(scaler, FakeGradScaler)
     assert calls == [("device", "cuda:1"), ("scaler", "cuda")]
+
+
+
+def test_bf16_capability_probe_uses_selected_cuda_device():
+    from contextlib import nullcontext
+
+    calls = []
+
+    class FakeCuda:
+        def device(self, device):
+            calls.append(("device", str(device)))
+            return nullcontext()
+
+        def is_available(self):
+            return True
+
+        def is_bf16_supported(self):
+            calls.append(("bf16_probe", None))
+            return True
+
+    class FakeTorch:
+        cuda = FakeCuda()
+
+    decision = resolve_precision("bf16", "cuda:1", torch_module=FakeTorch)
+    assert decision.selected == "bf16"
+    assert calls == [("device", "cuda:1"), ("bf16_probe", None)]
