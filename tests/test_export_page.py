@@ -18,9 +18,9 @@ def test_export_page_tracks_workspace_artifacts_without_overwriting_manual_paths
     tokenizer_one = tmp_path / "tokenizer-one"
     tokenizer_one.mkdir()
 
-    workspace.set_last_run(run_one)
     workspace.set_config(config_one)
     workspace.set_tokenizer(tokenizer_one, tokenizer_one / "manifest.json")
+    workspace.set_last_run(run_one)
     assert workspace.last_run_path == str(run_one.resolve())
 
     page = ExportPage(JobManager(), workspace)
@@ -41,9 +41,9 @@ def test_export_page_tracks_workspace_artifacts_without_overwriting_manual_paths
     tokenizer_two = tmp_path / "tokenizer-two"
     tokenizer_two.mkdir()
 
-    workspace.set_last_run(run_two)
     workspace.set_config(config_two)
     workspace.set_tokenizer(tokenizer_two, tokenizer_two / "manifest.json")
+    workspace.set_last_run(run_two)
 
     assert page.checkpoint_input.text() == str(manual_checkpoint)
     assert page.config_input.text() == str(config_two)
