@@ -4,6 +4,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from pathlib import Path
 
+from PySide6.QtCore import Signal
+
 from PySide6.QtWidgets import (
     QFileDialog, QFormLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
     QSpinBox, QPlainTextEdit, QVBoxLayout, QWidget,
@@ -17,6 +19,8 @@ from model_forge.models.token_stream import load_tokenizer_manifest, prepare_tok
 
 
 class TokenizerPage(QWidget):
+    navigation_requested = Signal(str)
+
     def __init__(self, jobs: JobManager, settings: SettingsStore | None = None, workspace: WorkspaceState | None = None) -> None:
         super().__init__()
         self._jobs = jobs
@@ -61,6 +65,9 @@ class TokenizerPage(QWidget):
         prepare.clicked.connect(self.start_token_stream)
         actions.addWidget(train)
         actions.addWidget(prepare)
+        self.next_step_button = QPushButton("Continue to Architecture Studio")
+        self.next_step_button.hide()
+        self.next_step_button.clicked.connect(self._open_next_step)
         self.report = QPlainTextEdit()
         self.report.setReadOnly(True)
         self.report.setPlaceholderText("Tokenizer training results will appear here.")
@@ -68,9 +75,14 @@ class TokenizerPage(QWidget):
         layout.addWidget(intro)
         layout.addLayout(form)
         layout.addLayout(actions)
+        layout.addWidget(self.next_step_button)
         layout.addWidget(self.report, 1)
         self._jobs.job_succeeded.connect(self._on_success)
         self._jobs.job_failed.connect(self._on_failure)
+
+    def _open_next_step(self) -> None:
+        target = self.next_step_button.property("target_tab") or "Architecture Studio"
+        self.navigation_requested.emit(str(target))
 
     def browse(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
@@ -162,6 +174,9 @@ class TokenizerPage(QWidget):
         if job_id == self._tokenizer_job_id and "tokenizer_path" in result:
             if self._workspace:
                 self._workspace.set_tokenizer(result["tokenizer_path"], result["manifest_path"])
+            self.next_step_button.setText("Open Architecture Studio")
+            self.next_step_button.setProperty("target_tab", "Architecture Studio")
+            self.next_step_button.show()
             self.report.setPlainText(
                 f"Tokenizer training complete\nVocabulary: {result['vocab_size']:,}\n"
                 f"Tokenizer: {result['tokenizer_path']}\nManifest: {result['manifest_path']}"
@@ -170,6 +185,9 @@ class TokenizerPage(QWidget):
         elif job_id == self._stream_job_id and "token_stream" in result:
             if self._workspace and self.source.text() != "No training split selected":
                 self._workspace.set_token_stream(self.source.text(), result)
+            self.next_step_button.setText("Open Training Studio")
+            self.next_step_button.setProperty("target_tab", "Training Studio")
+            self.next_step_button.show()
             self.report.setPlainText(
                 f"Token stream ready\nTokens: {result['token_count']:,}\n"
                 f"Vocabulary: {result['vocab_size']:,}\n"
