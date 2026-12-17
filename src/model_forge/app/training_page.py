@@ -275,13 +275,31 @@ class TrainingPage(QWidget):
         self.preflight.setChecked(True)
         for label, control in [
             ("Training steps", self.steps), ("Batch size", self.batch),
-            ("Sequence length", self.sequence),
-            ("Gradient accumulation", self.accumulation),
-            ("Learning rate", self.learning_rate), ("Device", self.device),
-            ("Precision", self.precision), ("Memory optimisation", self.activation_checkpointing),
-            ("Safety check", self.preflight),
+            ("Sequence length", self.sequence), ("Device", self.device),
         ]:
             form.addRow(label, control)
+        advanced_form = QFormLayout()
+        for label, control in [
+            ("Gradient accumulation", self.accumulation),
+            ("Learning rate", self.learning_rate), ("Precision", self.precision),
+            ("Memory optimisation", self.activation_checkpointing),
+            ("Safety check", self.preflight),
+        ]:
+            advanced_form.addRow(label, control)
+        self.advanced_toggle = QToolButton()
+        self.advanced_toggle.setText("Advanced optimisation settings")
+        self.advanced_toggle.setCheckable(True)
+        self.advanced_toggle.setChecked(False)
+        self.advanced_widget = QWidget()
+        self.advanced_widget.setLayout(advanced_form)
+        self.advanced_widget.hide()
+        self.advanced_toggle.toggled.connect(self.advanced_widget.setVisible)
+        self.advanced_toggle.toggled.connect(
+            lambda expanded: self.advanced_toggle.setText(
+                "Advanced optimisation settings  ▲" if expanded
+                else "Advanced optimisation settings  ▼"
+            )
+        )
 
         self.preflight_summary = QLabel("Preflight: choose a model config to inspect its resource requirements.")
         self.preflight_summary.setWordWrap(True)
@@ -313,6 +331,8 @@ class TrainingPage(QWidget):
         layout.addWidget(heading)
         layout.addWidget(intro)
         layout.addLayout(form)
+        layout.addWidget(self.advanced_toggle)
+        layout.addWidget(self.advanced_widget)
         layout.addWidget(self.preflight_summary)
         layout.addWidget(self.progress)
         layout.addLayout(actions)
