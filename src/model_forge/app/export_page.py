@@ -32,6 +32,7 @@ class ExportPage(QWidget):
         self._jobs = jobs
         self._workspace = workspace
         self._job_id: str | None = None
+        self._autofilled_paths: dict[str, str] = {}
         paths = SettingsStore().load_paths()
 
         layout = QVBoxLayout(self)
@@ -87,6 +88,7 @@ class ExportPage(QWidget):
         layout.addStretch(1)
 
         self._sync_workspace()
+        self._workspace.changed.connect(self._sync_workspace)
         self._jobs.job_progress.connect(self._on_progress)
         self._jobs.job_succeeded.connect(self._on_success)
         self._jobs.job_failed.connect(self._on_failure)
@@ -103,14 +105,29 @@ class ExportPage(QWidget):
         return row
 
     def _sync_workspace(self) -> None:
+        checkpoint = ""
         if self._workspace.last_run_path:
-            checkpoint = Path(self._workspace.last_run_path) / "latest_checkpoint.pt"
-            if checkpoint.is_file():
-                self.checkpoint_input.setText(str(checkpoint))
-        if self._workspace.config_path:
-            self.config_input.setText(self._workspace.config_path)
-        if self._workspace.tokenizer_path:
-            self.tokenizer_input.setText(self._workspace.tokenizer_path)
+            candidate = Path(self._workspace.last_run_path) / "latest_checkpoint.pt"
+            if candidate.is_file():
+                checkpoint = str(candidate)
+        config = self._workspace.config_path
+        if config and not Path(config).is_file():
+            config = ""
+        tokenizer = self._workspace.tokenizer_path
+        if tokenizer and not Path(tokenizer).is_dir():
+            tokenizer = ""
+
+        candidates = {
+            "checkpoint": (self.checkpoint_input, checkpoint),
+            "config": (self.config_input, config),
+            "tokenizer": (self.tokenizer_input, tokenizer),
+        }
+        for key, (field, candidate) in candidates.items():
+            previous = self._autofilled_paths.get(key, "")
+            current = field.text()
+            if not current or current == previous:
+                field.setText(candidate)
+                self._autofilled_paths[key] = candidate
 
     def _browse_checkpoint(self) -> None:
         selected, _ = QFileDialog.getOpenFileName(
