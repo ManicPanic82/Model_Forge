@@ -132,24 +132,35 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 8: Evaluation Laboratory
 
-- Evaluate held-out loss and perplexity where meaningful.
-- Add instruction-following and structured-output checks.
-- Add tool-use evaluation, including argument validity and multi-turn outcomes.
-- Add task-specific evaluation suites and human review.
-- Compare base, adapter and merged model results.
-- Track regressions and data contamination risks.
+**Progress:** A first reproducible evaluation runner and desktop page are implemented. It loads bounded JSONL suites, hashes the exact source dataset, runs against a local Ollama model, records per-case predictions, aggregates text/JSON/tool-call metrics by category, captures generation/runtime settings, and writes an atomic report. Evaluation tool calls are scored but never executed. Held-out loss/perplexity, human review, model-to-model comparisons, contamination analysis and registry-linked release gates remain open.
+
+- [x] Load and validate bounded held-out JSONL evaluation suites with duplicate-ID, malformed-record and line-size checks.
+- [x] Record source dataset SHA-256 and immutable per-run configuration.
+- [x] Add normalized text exact-match, token F1 and ROUGE-L metrics.
+- [x] Add JSON validity and structural exact-match checks.
+- [x] Add tool selection, argument exact-match and schema-availability metrics without executing calls.
+- [x] Save per-case predictions and aggregate reports with runtime metadata.
+- [x] Provide a background-job Evaluation Lab UI with cancellation and progress.
+- [ ] Evaluate held-out loss and perplexity where meaningful.
+- [ ] Add human review, task-specific rubrics and regression dashboards.
+- [ ] Compare base, adapter and merged model results using identical suites.
+- [ ] Add contamination/leakage analysis and release-quality gates.
 
 **Acceptance:** each registered release has a reproducible evaluation report; comparisons use the same test suite and disclose configuration.
 
 ## Phase 9: Model Registry and export
 
-- Register base models, adapters, checkpoints, merged models and releases.
-- Record dataset hashes, source model revision, training configuration, software versions and hardware.
-- Export Hugging Face-style model directories.
-- Convert supported architectures to GGUF using llama.cpp tooling.
-- Quantise selected GGUF variants.
-- Generate Ollama Modelfiles and import instructions.
-- Run post-export smoke tests and target-runtime validation.
+**Progress:** A local SQLite registry now records artifact hashes, metadata, parent lineage and completed evaluation references. The Registry UI supports background hashing, browsing and lineage inspection. The Export Centre creates an atomic, portable Model Forge native checkpoint bundle containing the resumable training state, validated architecture config, exact hash-verified tokenizer, file checksums and a limitations-aware model card. This is deliberately not advertised as a standalone inference model. Hugging Face model-class support, GGUF conversion, quantisation and Ollama deployment remain open.
+
+- [x] Add a versioned SQLite artifact/evaluation registry with parent lineage and integrity hashes.
+- [x] Add a Registry UI for background artifact registration and lineage inspection.
+- [x] Package a native training checkpoint with matching config and tokenizer plus SHA-256 manifest.
+- [ ] Record source dataset hashes, source model revision, training configuration, software versions and hardware as first-class lineage fields for every artifact.
+- [ ] Export verified supported architectures as Hugging Face-style model directories.
+- [ ] Convert supported architectures to GGUF using llama.cpp tooling.
+- [ ] Quantise selected GGUF variants.
+- [ ] Generate Ollama Modelfiles and import instructions.
+- [ ] Run post-export smoke tests and target-runtime validation.
 
 **Acceptance:** exported artifact can be loaded by its intended runtime; unsupported architectures fail with actionable explanation; lineage and evaluation report travel with the artifact.
 
