@@ -213,3 +213,69 @@ def test_tool_broker_rejects_circular_and_deep_tool_results(tmp_path):
         "search.local", {"query": "deep"}, granted_permissions={"index.read"}
     )
     assert result.status == "failed"
+
+
+def test_parse_tool_call_accepts_standard_function_envelope():
+    from model_forge.tools import parse_tool_call
+
+    call = parse_tool_call({
+        "id": "call-1",
+        "type": "function",
+        "function": {
+            "name": "search.local",
+            "arguments": '{"query":"orion","limit":2}',
+        },
+    })
+    assert call.id == "call-1"
+    assert call.name == "search.local"
+    assert call.arguments == {"query": "orion", "limit": 2}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        None,
+        [],
+        {"id": "x", "type": "function", "function": {"name": "Bad Name", "arguments": "{}"}},
+        {"id": "x", "type": "function", "function": {"name": "valid", "arguments": "{bad"}},
+        {"id": "x", "type": "function", "function": {"name": "valid", "arguments": "NaN"}},
+        {"id": "x", "type": "function", "function": {"name": "valid", "arguments": "[]"}},
+    ],
+)
+def test_parse_tool_call_rejects_malformed_envelopes(payload):
+    from model_forge.tools import ToolCallParseError, parse_tool_call
+
+    with pytest.raises(ToolCallParseError):
+        parse_tool_call(payload)
+
+
+def test_parse_tool_calls_rejects_duplicate_ids_and_excess_calls():
+    from model_forge.tools import ToolCallParseError, parse_tool_calls
+
+    call = {
+        "id": "duplicate",
+        "type": "function",
+        "function": {"name": "search.local", "arguments": '{"query":"x"}'},
+    }
+    with pytest.raises(ToolCallParseError, match="unique"):
+        parse_tool_calls([call, call])
+    with pytest.raises(ToolCallParseError, match="at most"):
+        parse_tool_calls([call, {**call, "id": "second"}], max_calls=1)
+
+
+def test_tool_broker_executes_parsed_call_with_permissions(tmp_path):
+    from model_forge.tools import parse_tool_call
+
+    call = parse_tool_call({
+        "id": "call-parsed",
+        "type": "function",
+        "function": {"name": "search.local", "arguments": '{"query":"forge"}'},
+    })
+    result = _broker(tmp_path).execute(
+        call.name,
+        call.arguments,
+        call_id=call.id,
+        granted_permissions={"index.read"},
+    )
+    assert result.call_id == "call-parsed"
+    assert result.status == "completed"
