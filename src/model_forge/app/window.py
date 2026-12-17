@@ -9,6 +9,7 @@ from model_forge import __version__
 from model_forge.app.architecture_page import ArchitecturePage
 from model_forge.app.dataset_page import DatasetPage
 from model_forge.app.hardware_page import HardwarePage
+from model_forge.app.inference_page import InferencePage
 from model_forge.app.finetuning_page import FineTuningPage
 from model_forge.app.evaluation_page import EvaluationPage
 from model_forge.app.export_page import ExportPage
@@ -55,6 +56,7 @@ class MainWindow(QMainWindow):
         tabs.addTab(RegistryPage(self.job_manager), "Registry")
         tabs.addTab(SettingsPage(), "Settings")
         tabs.addTab(ExportPage(self.job_manager, self.workspace), "Export")
+        tabs.addTab(InferencePage(self.job_manager), "Inference")
         for index in (2, 3, 4):
             tabs.widget(index).navigation_requested.connect(self._navigate_to_tab)
 
