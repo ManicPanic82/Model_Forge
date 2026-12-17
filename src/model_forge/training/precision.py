@@ -5,7 +5,7 @@ lower-precision mode; callers must pass the selected mode explicitly.
 """
 from __future__ import annotations
 
-from contextlib import nullcontext
+from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass
 from typing import Any
 
@@ -71,7 +71,10 @@ def autocast_context(decision: PrecisionDecision, device: Any, *, torch_module: 
     if torch_module is None:
         import torch as torch_module
     dtype = torch_module.float16 if decision.selected == "fp16" else torch_module.bfloat16
-    return torch_module.autocast(device_type="cuda", dtype=dtype)
+    stack = ExitStack()
+    stack.enter_context(torch_module.cuda.device(device))
+    stack.enter_context(torch_module.autocast(device_type="cuda", dtype=dtype))
+    return stack
 
 
 def create_grad_scaler(decision: PrecisionDecision, *, torch_module: Any = None):
