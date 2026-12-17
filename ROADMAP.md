@@ -150,14 +150,14 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 9: Model Registry and export
 
-**Progress:** A local SQLite registry now records artifact hashes, metadata, parent lineage and completed evaluation references. The Registry UI supports background hashing, browsing and lineage inspection. The Export Centre creates an atomic, portable Model Forge native checkpoint bundle containing the resumable training state, validated architecture config, exact hash-verified tokenizer, file checksums and a limitations-aware model card. This is deliberately not advertised as a standalone inference model. Hugging Face model-class support, GGUF conversion, quantisation and Ollama deployment remain open.
+**Progress:** A local SQLite registry now records artifact hashes, metadata, parent lineage and completed evaluation references. The Registry UI supports background hashing, browsing and lineage inspection. The Export Centre creates an atomic, portable Model Forge native checkpoint bundle containing the resumable training state, validated architecture config, exact hash-verified tokenizer, file checksums and a limitations-aware model card. A native `forge_decoder_v1` inference service now verifies bundle integrity, loads checkpoints with PyTorch weights-only deserialisation, and supports CPU/CUDA greedy and sampled generation. A Windows CPU integration job covers the loader and generation path. A dedicated inference UI, KV-cache optimisation, Hugging Face model-class support, GGUF conversion, quantisation and Ollama deployment remain open.
 
 - [x] Add a versioned SQLite artifact/evaluation registry with parent lineage and integrity hashes.
 - [x] Add a Registry UI for background artifact registration, lineage inspection and completed evaluation history.
 - [x] Package a native training checkpoint with matching config and tokenizer plus SHA-256 manifest; omit absolute local paths from portable metadata and support cancellable copies/hashing.
 - [ ] Record source dataset hashes, source model revision, training configuration, software versions and hardware as first-class lineage fields for every artifact.
-- [ ] Export verified supported architectures as Hugging Face-style model directories.
-- [ ] Convert supported architectures to GGUF using llama.cpp tooling.
+- [x] Load native Forge bundles for CPU/CUDA text generation with strict architecture checks, full bundle SHA-256 verification and weights-only checkpoint loading.\n- [ ] Add a dedicated inference UI with prompt history, generation controls and cancellation.
+- [ ] Export verified supported architectures as Hugging Face-style model directories.\n- [ ] Convert supported architectures to GGUF using llama.cpp tooling.
 - [ ] Quantise selected GGUF variants.
 - [ ] Generate Ollama Modelfiles and import instructions.
 - [ ] Run post-export smoke tests and target-runtime validation.
