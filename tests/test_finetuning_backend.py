@@ -101,3 +101,161 @@ def test_conversation_dataset_rejects_tool_calls_until_tool_training_phase():
         assert "Phase 7" in str(exc)
     else:
         raise AssertionError("Expected tool-call dataset to be rejected.")
+
+
+
+def test_run_sft_end_to_end_with_fake_optional_backend_modules(tmp_path):
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from model_forge.finetuning.backend import run_sft
+
+    class Dataset(FakeDataset):
+        pass
+
+    class Tokenizer:
+        chat_template = "{% generation %}{{ message }}{% endgeneration %}"
+        pad_token = "pad"
+        eos_token = "eos"
+
+        def save_pretrained(self, directory):
+            target = Path(directory)
+            target.mkdir(parents=True, exist_ok=True)
+            (target / "tokenizer_config.json").write_text("{}", encoding="utf-8")
+
+    class TrainerCallback:
+        pass
+
+    class SFTConfig:
+        def __init__(self, **kwargs):
+            self.kwargs = kwargs
+
+    class Trainer:
+        last_kwargs = None
+
+        def __init__(self, **kwargs):
+            self.last_kwargs = kwargs
+            Trainer.last_kwargs = kwargs
+            self.state = SimpleNamespace(global_step=2, log_history=[{"loss": 0.25}])
+
+        def train(self):
+            return SimpleNamespace(metrics={"train_loss": 0.25})
+
+        def save_model(self, directory):
+            target = Path(directory)
+            target.mkdir(parents=True, exist_ok=True)
+            (target / "adapter_config.json").write_text("{}", encoding="utf-8")
+            (target / "adapter_model.safetensors").write_bytes(b"adapter-weights")
+
+        def save_state(self):
+            return None
+
+    class Cuda:
+        def is_available(self):
+            return True
+
+        def device_count(self):
+            return 1
+
+        def set_device(self, index):
+            self.selected_device = index
+
+        def get_device_capability(self, index):
+            return (7, 5)
+
+        def get_device_properties(self, index):
+            return SimpleNamespace(name="Fake GTX 1660", total_memory=6 * 1024**3)
+
+        def mem_get_info(self, index):
+            return (5 * 1024**3, 6 * 1024**3)
+
+        def empty_cache(self):
+            return None
+
+    torch = SimpleNamespace(
+        __version__="2.14.1+cu126",
+        version=SimpleNamespace(cuda="12.6"),
+        cuda=Cuda(),
+        float16="float16",
+        float32="float32",
+        bfloat16="bfloat16",
+        device=lambda value: SimpleNamespace(type="cuda", index=0),
+    )
+    tokenizer = Tokenizer()
+    transformers = SimpleNamespace(
+        AutoConfig=SimpleNamespace(
+            from_pretrained=lambda *args, **kwargs: SimpleNamespace(
+                is_encoder_decoder=False,
+                max_position_embeddings=1024,
+                model_type="gpt2",
+            )
+        ),
+        AutoTokenizer=SimpleNamespace(
+            from_pretrained=lambda *args, **kwargs: tokenizer
+        ),
+        TrainerCallback=TrainerCallback,
+    )
+    datasets = SimpleNamespace(
+        load_dataset=lambda *args, **kwargs: Dataset([{
+            "messages": [
+                {"role": "user", "content": "Question"},
+                {"role": "assistant", "content": "Answer"},
+            ],
+        }], ["messages"])
+    )
+    peft = SimpleNamespace(
+        LoraConfig=lambda **kwargs: SimpleNamespace(**kwargs)
+    )
+    trl = SimpleNamespace(SFTConfig=SFTConfig, SFTTrainer=Trainer)
+    modules = {
+        "torch": torch,
+        "transformers": transformers,
+        "datasets": datasets,
+        "peft": peft,
+        "trl": trl,
+    }
+
+    base = tmp_path / "base-model"
+    base.mkdir()
+    (base / "config.json").write_text('{"model_type":"gpt2"}', encoding="utf-8")
+    (base / "tokenizer.json").write_text("{}", encoding="utf-8")
+    (base / "model.safetensors").write_bytes(b"base-weights")
+    train = tmp_path / "train.jsonl"
+    validation = tmp_path / "validation.jsonl"
+    record = json.dumps({
+        "messages": [
+            {"role": "user", "content": "Question"},
+            {"role": "assistant", "content": "Answer"},
+        ]
+    }) + "\n"
+    train.write_text(record, encoding="utf-8")
+    validation.write_text(record, encoding="utf-8")
+    config = FineTuningConfig(
+        base_model=str(base),
+        train_dataset=train,
+        validation_dataset=validation,
+        output_dir=tmp_path / "sft-run",
+        precision="fp16",
+    )
+    progress = []
+
+    result = run_sft(
+        config,
+        None,
+        lambda percent, message: progress.append((percent, message)),
+        modules_override=modules,
+    )
+
+    manifest = json.loads(Path(result["manifest_path"]).read_text(encoding="utf-8"))
+    args = Trainer.last_kwargs["args"].kwargs
+    assert Path(result["adapter_dir"]).is_dir()
+    assert (Path(result["adapter_dir"]) / "adapter_model.safetensors").is_file()
+    assert manifest["status"] == "completed"
+    assert manifest["base_model"]["fingerprint"]["fingerprint_sha256"]
+    assert manifest["datasets"]["train"]["sha256"]
+    assert manifest["datasets"]["validation"]["sha256"]
+    assert args["model_init_kwargs"]["device_map"] == {"": "cuda:0"}
+    assert Trainer.last_kwargs["model"] == str(base.resolve())
+    assert progress[-1][0] == 100
+    assert (base / "model.safetensors").read_bytes() == b"base-weights"
