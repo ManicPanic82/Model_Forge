@@ -12,16 +12,18 @@ from PySide6.QtWidgets import (
 
 from model_forge.core.jobs import JobManager
 from model_forge.core.settings import SettingsStore
+from model_forge.app.workspace_state import WorkspaceState
 from model_forge.datasets.hub import import_hub_dataset
 from model_forge.datasets.importer import DatasetImportError, import_dataset, inspect_dataset
 from model_forge.datasets.transforms import prepare_dataset
 
 
 class DatasetPage(QWidget):
-    def __init__(self, jobs: JobManager, settings: SettingsStore | None = None) -> None:
+    def __init__(self, jobs: JobManager, settings: SettingsStore | None = None, workspace: WorkspaceState | None = None) -> None:
         super().__init__()
         self._jobs = jobs
         self._settings = settings or SettingsStore()
+        self._workspace = workspace
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 0)
         scroll_area = QScrollArea()
@@ -248,6 +250,8 @@ class DatasetPage(QWidget):
 
     def _on_success(self, job_id: str, result: object) -> None:
         if isinstance(result, dict) and "split_paths" in result:
+            if self._workspace:
+                self._workspace.set_prepared_dataset(result)
             counts = result["counts"]
             self.preview.setPlainText(
                 "Preparation complete\nDataset: " + str(result["dataset_id"]) + "\n"
@@ -256,6 +260,8 @@ class DatasetPage(QWidget):
                 + "Manifest: " + str(result["manifest_path"])
             )
         elif hasattr(result, "manifest_path"):
+            if self._workspace:
+                self._workspace.set_dataset_import(result.output_path)
             self.path_edit.setText(str(result.output_path))
             self.preview.setPlainText(
                 f"Import complete\nDataset: {result.dataset_id}\nRows: {result.rows_written:,}\n"
