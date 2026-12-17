@@ -82,11 +82,18 @@ The first scratch model is a small proof of pipeline, not a claim of production 
 
 **Reason:** Training a useful general assistant from random initialisation requires far more data and compute than the initial workstation can provide.
 
+## ADR-013: MIT repository license
+
+**Status:** Accepted
+
+The Model Forge repository is licensed under MIT, as declared by `LICENSE` and `pyproject.toml`.
+
+**Reason:** Keep the source repository's redistribution terms explicit and consistent with package metadata.
+
 ## Open decisions
 
 - Exact first pretrained base model and immutable revision.
 - Initial Python version and backend environment layout.
-- Confirmed: the Model Forge repository is MIT-licensed (`LICENSE` and `pyproject.toml`).
 - First supported QLoRA quantisation backend on Windows.
 - Exact export support matrix for the selected model architecture.
 - Whether to include a bundled local inference runtime or rely on external Ollama installation.
