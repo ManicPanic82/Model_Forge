@@ -11,6 +11,10 @@ Install the training and tokenizer extras in the active Model Forge environment:
 python -m pip install -e ".[training,tokenizer]"
 ```
 
+## Desktop workflow
+
+Open the **Inference** tab, browse to an exported `*-forge-checkpoint` folder, choose CPU or CUDA, and select **Verify and load bundle**. Once the model is loaded, enter a prompt and adjust maximum new tokens, temperature and top-p. Select **Generate** to run inference in a background job; the response updates as tokens arrive and the job can be cancelled. Changing the bundle path or device invalidates the loaded model so it cannot accidentally run with stale settings.
+
 ## Python API
 
 ```python
@@ -48,7 +52,7 @@ each generated token and the decoded response so far.
 - Only `model-forge-native-checkpoint` bundles using `forge_decoder_v1` are supported.
 - This is a native Forge runtime, not a Hugging Face Transformers loader.
 - The initial implementation recomputes the full context for each token. KV-cache
-  inference and streaming UI integration are future optimisations.
+  inference is a future optimisation.
 - It does not execute tools. Tool execution remains a separate, permission-gated
   operation through the Model Forge broker.
 - Generation quality depends entirely on the trained checkpoint and its data.
