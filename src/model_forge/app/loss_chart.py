@@ -15,6 +15,8 @@ class LossChart(QWidget):
         self.validation: list[float] = []
         self.training_steps: list[int] = []
         self.validation_steps: list[int] = []
+        self.log_scale = False
+        self.max_points = 2000
         self.setMinimumHeight(220)
 
     def set_series(
@@ -39,6 +41,16 @@ class LossChart(QWidget):
             (int(step), float(value)) for step, value in zip(raw_validation_steps, raw_validation)
             if value is not None and math.isfinite(float(value))
         ]
+        if len(training_pairs) > self.max_points:
+            stride = math.ceil(len(training_pairs) / self.max_points)
+            training_pairs = training_pairs[::stride]
+            if training_pairs[-1][0] != raw_training_steps[-1]:
+                training_pairs.append((int(raw_training_steps[-1]), float(training[-1])))
+        if len(validation_pairs) > self.max_points:
+            stride = math.ceil(len(validation_pairs) / self.max_points)
+            validation_pairs = validation_pairs[::stride]
+            if validation_pairs[-1][0] != raw_validation_steps[-1]:
+                validation_pairs.append((int(raw_validation_steps[-1]), float(raw_validation[-1])))
         self.training_steps = [step for step, _ in training_pairs]
         self.training = [value for _, value in training_pairs]
         self.validation_steps = [step for step, _ in validation_pairs]
