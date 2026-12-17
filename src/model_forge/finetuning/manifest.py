@@ -129,30 +129,49 @@ def build_finetuning_manifest(
     if errors:
         raise ValueError("; ".join(errors))
 
+    cursor = 0
     if progress is not None:
         progress(0, "Hashing training dataset")
     train_hash = sha256_file(
         config.train_dataset,
         cancel_event=cancel_event,
         progress=progress,
-        progress_start=0,
-        progress_span=30,
+        progress_start=cursor,
+        progress_span=25,
         label="training dataset",
     )
+    cursor = 25
     validation = None
     if config.validation_dataset is not None:
         validation_hash = sha256_file(
             config.validation_dataset,
             cancel_event=cancel_event,
             progress=progress,
-            progress_start=30,
-            progress_span=20,
+            progress_start=cursor,
+            progress_span=15,
             label="validation dataset",
         )
         validation = {
             "path": str(Path(config.validation_dataset).expanduser().resolve()),
             "sha256": validation_hash,
         }
+        cursor += 15
+
+    source_manifest = None
+    if config.dataset_manifest_path is not None:
+        source_manifest_hash = sha256_file(
+            config.dataset_manifest_path,
+            cancel_event=cancel_event,
+            progress=progress,
+            progress_start=cursor,
+            progress_span=10,
+            label="prepared dataset manifest",
+        )
+        source_manifest = {
+            "path": str(Path(config.dataset_manifest_path).expanduser().resolve()),
+            "sha256": source_manifest_hash,
+        }
+        cursor += 10
 
     base_path = Path(config.base_model).expanduser()
     if base_path.is_dir():
@@ -164,8 +183,8 @@ def build_finetuning_manifest(
                 base_path,
                 cancel_event=cancel_event,
                 progress=progress,
-                progress_start=50 if config.validation_dataset is not None else 30,
-                progress_span=50 if config.validation_dataset is not None else 70,
+                progress_start=cursor,
+                progress_span=100 - cursor,
             ),
         }
     else:
@@ -175,11 +194,11 @@ def build_finetuning_manifest(
             "revision": config.revision,
             "fingerprint": None,
         }
-
+        if progress is not None:
+            progress(100, "Fine-tuning provenance complete")
     if cancel_event is not None and cancel_event.is_set():
         raise InterruptedError("Fine-tuning provenance scan cancelled.")
-    if progress is not None:
-        progress(100, "Fine-tuning provenance complete")
+
     return {
         "schema_version": 1,
         "created_at": datetime.now(UTC).isoformat(),
@@ -191,6 +210,7 @@ def build_finetuning_manifest(
                 "sha256": train_hash,
             },
             "validation": validation,
+            "source_manifest": source_manifest,
         },
         "training": config.to_dict(),
         "environment": dict(package_versions),
