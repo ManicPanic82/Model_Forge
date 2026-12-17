@@ -47,6 +47,8 @@ def fingerprint_local_model(
     *,
     cancel_event: Any = None,
     progress: _PROGRESS | None = None,
+    progress_start: int = 0,
+    progress_span: int = 100,
 ) -> dict[str, Any]:
     """Create a content fingerprint from HF config, tokenizer and weight files."""
     root = Path(model_dir).expanduser().resolve()
@@ -79,18 +81,14 @@ def fingerprint_local_model(
     completed_bytes = 0
     for path in files:
         relative = path.relative_to(root).as_posix()
+        file_start = progress_start + int(progress_span * completed_bytes / total_bytes)
+        file_span = max(1, int(progress_span * path.stat().st_size / total_bytes))
         file_digest = sha256_file(
             path,
             cancel_event=cancel_event,
-            progress=(
-                lambda _percent, message, done=completed_bytes, current=path:
-                progress(
-                    int(100 * (done + min(current.stat().st_size, total_bytes)) / total_bytes),
-                    message,
-                )
-            ) if progress is not None else None,
-            progress_start=0,
-            progress_span=100,
+            progress=progress,
+            progress_start=file_start,
+            progress_span=file_span,
             label=relative,
         )
         size = path.stat().st_size
@@ -168,6 +166,10 @@ def build_finetuning_manifest(
             "fingerprint": None,
         }
 
+    if cancel_event is not None and cancel_event.is_set():
+        raise InterruptedError("Fine-tuning provenance scan cancelled.")
+    if progress is not None:
+        progress(100, "Fine-tuning provenance complete")
     return {
         "schema_version": 1,
         "created_at": datetime.now(UTC).isoformat(),
