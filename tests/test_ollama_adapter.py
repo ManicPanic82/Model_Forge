@@ -133,6 +133,7 @@ def test_ollama_adapter_translates_normalized_history_to_native_messages():
     ]
     adapter.generate(messages, [])
     sent = client.calls[0][1]["json"]["messages"]
+    assert sent[1]["content"] == ""
     assert sent[1]["tool_calls"] == [{
         "function": {"name": "lookup.value", "arguments": {"key": "x"}}
     }]

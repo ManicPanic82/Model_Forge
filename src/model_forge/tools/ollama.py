@@ -63,7 +63,7 @@ class OllamaGenerationAdapter:
                 continue
             item: dict[str, Any] = {"role": role}
             if "content" in message:
-                item["content"] = message["content"]
+                item["content"] = message["content"] if message["content"] is not None else ""
             if "images" in message:
                 item["images"] = message["images"]
             if "thinking" in message:
