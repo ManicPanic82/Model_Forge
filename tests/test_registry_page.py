@@ -44,3 +44,31 @@ def test_registry_page_does_not_create_workspace_on_open(qtbot, monkeypatch, tmp
     qtbot.addWidget(page)
 
     assert not paths.workspace.exists()
+
+
+def test_registry_page_registers_completed_evaluation_report(qtbot, tmp_path):
+    import json
+
+    registry = ArtifactRegistry(tmp_path / "registry.sqlite3")
+    model_path = tmp_path / "model"
+    model_path.mkdir()
+    (model_path / "config.json").write_text("{}", encoding="utf-8")
+    model = registry.register_artifact("Model", "base_model", model_path)
+    report_path = tmp_path / "report.json"
+    report_path.write_text(json.dumps({
+        "schema_version": 1,
+        "status": "completed",
+        "dataset": {"source_sha256": "a" * 64},
+        "results": {"aggregate": {"tool_argument_schema_valid": 1.0}},
+    }), encoding="utf-8")
+
+    page = RegistryPage(JobManager(), registry=registry)
+    qtbot.addWidget(page)
+    page.table.selectRow(0)
+    page.parent_checkbox.setChecked(True)
+    page.path_input.setText(str(report_path))
+    page.register_evaluation_report()
+
+    qtbot.waitUntil(lambda: page.evaluations_table.rowCount() == 1, timeout=5000)
+    assert page.evaluations_table.item(0, 1).text() == model.artifact_id
+    assert "Evaluation report registered successfully" in page.status.text()
