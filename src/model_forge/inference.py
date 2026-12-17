@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Callable
 
@@ -74,9 +75,13 @@ def load_forge_bundle(
     root = Path(bundle_dir).expanduser().resolve(strict=True)
     if not root.is_dir():
         raise ValueError("A Model Forge bundle directory is required.")
-    _verify_bundle(root)
+    bundle_manifest = _verify_bundle(root)
 
     config = ModelConfig.load(root / "config.json")
+    if bundle_manifest.get("architecture") != config.architecture:
+        raise ValueError("Bundle architecture metadata does not match config.json.")
+    if bundle_manifest.get("parameter_count") != config.parameter_count():
+        raise ValueError("Bundle parameter count does not match config.json.")
     tokenizer_manifest = json.loads(
         (root / "tokenizer" / "manifest.json").read_text(encoding="utf-8")
     )
@@ -107,9 +112,7 @@ def load_forge_bundle(
         ) from exc
     if not isinstance(checkpoint, dict) or checkpoint.get("schema_version") != 1:
         raise ValueError("Unsupported or malformed Model Forge checkpoint.")
-    if checkpoint.get("model_config") != {
-        key: value for key, value in config.__dict__.items()
-    }:
+    if checkpoint.get("model_config") != asdict(config):
         raise ValueError("Checkpoint architecture does not match the bundled config.")
     state = checkpoint.get("model")
     if not isinstance(state, dict) or not state:
@@ -141,7 +144,7 @@ def load_forge_bundle(
         "config": config,
         "device": target,
         "bundle_path": root,
-        "manifest": _verify_bundle(root),
+        "manifest": bundle_manifest,
         "checkpoint_step": int(checkpoint.get("step", 0)),
     }
 
