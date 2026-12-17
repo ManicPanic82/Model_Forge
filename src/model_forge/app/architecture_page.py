@@ -64,9 +64,9 @@ class ArchitecturePage(QWidget):
         for control in (self.vocab, self.hidden, self.layers, self.heads, self.kv_heads, self.intermediate, self.context):
             control.valueChanged.connect(self.update_estimate)
         self.dtype.currentTextChanged.connect(self.update_estimate)
-        self.next_step_button = QPushButton("Open Training Studio")
+        self.next_step_button = QPushButton("Open Tokenizer Studio")
         self.next_step_button.hide()
-        self.next_step_button.clicked.connect(lambda: self.navigation_requested.emit("Training Studio"))
+        self.next_step_button.clicked.connect(lambda: self.navigation_requested.emit("Tokenizer Studio"))
         self.report = QTextEdit()
         self.report.setReadOnly(True)
         self.report.setMinimumHeight(180)
@@ -77,6 +77,9 @@ class ArchitecturePage(QWidget):
         layout.addWidget(self.next_step_button)
         layout.addWidget(self.report, 1)
         self.update_estimate()
+        if self._workspace:
+            self._workspace.changed.connect(self._sync_latest_tokenizer)
+            self._sync_latest_tokenizer()
 
     @staticmethod
     def _spin(minimum: int, maximum: int, value: int, step: int = 1) -> QSpinBox:
@@ -116,6 +119,23 @@ class ArchitecturePage(QWidget):
             "master copy for half-precision weights. It excludes activations, temporary workspaces, "
             "allocator fragmentation and data batches, so actual peak VRAM will be higher."
         )
+
+    def _sync_latest_tokenizer(self) -> None:
+        """Bind a newly trained workspace tokenizer without another manual step."""
+        manifest = self._workspace.tokenizer_manifest_path if self._workspace else ""
+        if not manifest or not Path(manifest).is_file():
+            return
+        try:
+            updated = config_for_tokenizer(self.current_config(), manifest)
+        except (OSError, ValueError, KeyError) as exc:
+            self.report.setPlainText(f"Latest tokenizer could not be applied automatically: {exc}")
+            return
+        if updated.tokenizer_sha256 == self._tokenizer_sha256 and updated.vocab_size == self.vocab.value():
+            return
+        self._tokenizer_sha256 = updated.tokenizer_sha256
+        self.vocab.setValue(updated.vocab_size)
+        self.update_estimate()
+        self.report.append("\nLatest workspace tokenizer automatically bound to this architecture.")
 
     def apply_latest_tokenizer(self) -> None:
         path = self._workspace.tokenizer_manifest_path if self._workspace else ""
@@ -161,5 +181,6 @@ class ArchitecturePage(QWidget):
                     self._workspace.set_config(path)
                 self.next_step_button.show()
                 QMessageBox.information(self, "Configuration saved", f"Saved {path}")
+                self.navigation_requested.emit("Tokenizer Studio")
             except OSError as exc:
                 QMessageBox.warning(self, "Save failed", str(exc))
