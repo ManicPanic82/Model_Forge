@@ -212,6 +212,16 @@ def _schema_errors(value: Any, schema: dict[str, Any], path: str = "$") -> list[
     return errors
 
 
+def validate_tool_arguments(arguments: Any, schema: dict[str, Any]) -> list[str]:
+    """Validate model-produced arguments against the broker's bounded JSON Schema subset."""
+    _validate_schema_definition(schema, depth=0)
+    if schema.get("type") != "object":
+        raise ValueError("Tool parameter schemas must have an object root.")
+    if not isinstance(arguments, dict):
+        return ["$ must be object."]
+    return _schema_errors(arguments, schema)
+
+
 def _redact(
     value: Any,
     *,

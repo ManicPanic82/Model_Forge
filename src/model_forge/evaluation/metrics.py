@@ -96,6 +96,15 @@ def score_tool_calls(
         function = definition.get("function", definition)
         if isinstance(function, dict) and isinstance(function.get("name"), str):
             available_names.add(function["name"])
+    schema_by_name: dict[str, dict[str, Any]] = {}
+    for definition in tools:
+        function = definition.get("function", definition)
+        if not isinstance(function, dict):
+            continue
+        name = function.get("name")
+        schema = function.get("parameters")
+        if isinstance(name, str) and isinstance(schema, dict):
+            schema_by_name[name] = schema
     actual_names = [call.name for call in actual]
     expected_names = [call["name"] for call in expected]
     name_matches = sum(
@@ -108,6 +117,16 @@ def score_tool_calls(
         if actual_names[index] == expected_names[index]
     )
     comparison_count = max(len(actual), len(expected))
+    schema_valid_count = 0
+    for call in actual:
+        schema = schema_by_name.get(call.name)
+        if schema is None:
+            continue
+        try:
+            if not validate_tool_arguments(call.arguments, schema):
+                schema_valid_count += 1
+        except (TypeError, ValueError, KeyError):
+            continue
     return {
         "tool_selection_accuracy": (
             name_matches / comparison_count if comparison_count else 1.0
@@ -122,5 +141,8 @@ def score_tool_calls(
         ),
         "tool_schema_available": float(
             all(name in available_names for name in actual_names)
+        ),
+        "tool_argument_schema_valid": (
+            schema_valid_count / comparison_count if comparison_count else 1.0
         ),
     }

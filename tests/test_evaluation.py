@@ -169,3 +169,35 @@ def test_runner_records_generation_errors_and_cancellation(tmp_path):
     )
     assert cancelled["report"]["status"] == "cancelled"
     assert cancelled["report"]["results"]["completed"] == 0
+
+
+def test_tool_call_metrics_check_arguments_against_available_schema():
+    from model_forge.evaluation.metrics import score_tool_calls
+    from model_forge.tools.calls import ToolCall
+
+    tools = [{
+        "type": "function",
+        "function": {
+            "name": "lookup",
+            "parameters": {
+                "type": "object",
+                "properties": {"city": {"type": "string"}},
+                "required": ["city"],
+                "additionalProperties": False,
+            },
+        },
+    }]
+    valid = score_tool_calls(
+        [ToolCall("call-1", "lookup", {"city": "London"})],
+        [{"name": "lookup", "arguments": {"city": "London"}}],
+        tools,
+    )
+    invalid = score_tool_calls(
+        [ToolCall("call-2", "lookup", {"unexpected": "value"})],
+        [{"name": "lookup", "arguments": {"unexpected": "value"}}],
+        tools,
+    )
+
+    assert valid["tool_argument_schema_valid"] == 1.0
+    assert invalid["tool_argument_schema_valid"] == 0.0
+    assert invalid["tool_call_exact_match"] == 1.0
