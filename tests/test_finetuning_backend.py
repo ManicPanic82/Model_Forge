@@ -1,4 +1,5 @@
 from model_forge.finetuning.backend import (
+    _load_dataset,
     build_sft_training_args,
     validate_conversation_dataset,
 )
@@ -452,3 +453,41 @@ def test_memory_estimator_does_not_claim_unknown_architecture_fits():
     assert estimate.parameter_count is None
     assert estimate.base_weights_fit is None
     assert estimate.estimated_peak_fit is None
+
+
+def test_dataset_loader_uses_json_features_for_unstructured_tool_data(tmp_path):
+    from types import SimpleNamespace
+
+    class JsonFeature:
+        pass
+
+    class Features(dict):
+        pass
+
+    tools = [{
+        "type": "function",
+        "function": {"name": "lookup", "parameters": {"type": "object", "properties": {}}},
+    }]
+    dataset = FakeDataset([{
+        "messages": [{"role": "assistant", "content": "Ready."}],
+        "tools": tools,
+    }], ["messages", "tools"])
+    captured = {}
+
+    def load_dataset(*args, **kwargs):
+        captured["args"] = args
+        captured["kwargs"] = kwargs
+        return dataset
+
+    datasets_module = SimpleNamespace(Json=JsonFeature, Features=Features)
+    cleaned = _load_dataset(
+        load_dataset,
+        tmp_path / "train.jsonl",
+        "Training",
+        datasets_module=datasets_module,
+    )
+
+    assert isinstance(captured["kwargs"]["features"], Features)
+    assert isinstance(captured["kwargs"]["features"]["messages"], JsonFeature)
+    assert isinstance(captured["kwargs"]["features"]["tools"], JsonFeature)
+    assert cleaned.column_names == ["messages", "tools"]
