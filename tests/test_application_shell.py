@@ -1,5 +1,6 @@
 from PySide6.QtWidgets import QTabWidget
 
+from model_forge.app.evaluation_page import EvaluationPage
 from model_forge.app.window import MainWindow
 
 
@@ -11,6 +12,7 @@ def test_main_window_has_expected_workflow_tabs(qtbot):
     assert tabs is not None
 
     labels = [tabs.tabText(index) for index in range(tabs.count())]
+    assert isinstance(tabs.widget(labels.index("Evaluation")), EvaluationPage)
     assert labels == [
         "Dashboard",
         "Hardware",
