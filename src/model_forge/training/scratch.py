@@ -273,6 +273,7 @@ def train_scratch_model(
     if gpu_monitor is not None:
         gpu_monitor.start()
     run_started = time.perf_counter()
+    metrics_handle = metrics_path.open("a", encoding="utf-8")
     try:
         for step in range(start_step + 1, config.max_steps + 1):
             if cancel_event is not None and cancel_event.is_set():
@@ -346,14 +347,17 @@ def train_scratch_model(
             metrics["elapsed_seconds"] = elapsed_seconds
             metrics["eta_seconds"] = max(0, config.max_steps - step) * average_wall_step
             history.append(metrics)
-            with metrics_path.open("a", encoding="utf-8") as handle:
-                handle.write(json.dumps(metrics, sort_keys=True) + "\n")
+            if len(history) > 2000:
+                del history[:1000]
+            metrics_handle.write(json.dumps(metrics, sort_keys=True) + "\n")
+            metrics_handle.flush()
             if progress is not None:
                 progress(step, metrics)
             if config.checkpoint_interval and step % config.checkpoint_interval == 0:
                 save_checkpoint(step)
 
     finally:
+        metrics_handle.close()
         if gpu_monitor is not None:
             gpu_monitor.stop()
     save_checkpoint(last_completed_step)
