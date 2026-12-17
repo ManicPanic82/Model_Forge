@@ -185,3 +185,31 @@ def test_tool_context_cancellation_raises_a_typed_error():
     ).ToolExecutionContext(event, time.monotonic() + 1)
     with pytest.raises(ToolCancelled):
         context.check_cancelled()
+
+
+def test_tool_broker_rejects_circular_arguments_without_crashing_audit(tmp_path):
+    broker = _broker(tmp_path)
+    arguments = {"query": "circular"}
+    arguments["extra"] = arguments
+    result = broker.execute(
+        "search.local", arguments, granted_permissions={"index.read"}
+    )
+    assert result.status == "rejected"
+    audit = (tmp_path / "audit" / "tools.jsonl").read_text(encoding="utf-8")
+    assert "CIRCULAR_REFERENCE" in audit
+
+
+def test_tool_broker_rejects_circular_and_deep_tool_results(tmp_path):
+    circular = {}
+    circular["self"] = circular
+    result = _broker(tmp_path, handler=lambda args, context: circular).execute(
+        "search.local", {"query": "cycle"}, granted_permissions={"index.read"}
+    )
+    assert result.status == "failed"
+    deep = "leaf"
+    for _ in range(40):
+        deep = {"nested": deep}
+    result = _broker(tmp_path, handler=lambda args, context: deep).execute(
+        "search.local", {"query": "deep"}, granted_permissions={"index.read"}
+    )
+    assert result.status == "failed"
