@@ -210,19 +210,55 @@ def _schema_errors(value: Any, schema: dict[str, Any], path: str = "$") -> list[
     return errors
 
 
-def _redact(value: Any, *, key: str = "") -> Any:
+def _redact(
+    value: Any,
+    *,
+    key: str = "",
+    depth: int = 0,
+    active: set[int] | None = None,
+) -> Any:
     if _SECRET_KEY.search(key):
         return "[REDACTED]"
+    if depth > 16:
+        return "[DEPTH_LIMIT]"
     if isinstance(value, dict):
-        return {str(k): _redact(v, key=str(k)) for k, v in value.items()}
+        active = active if active is not None else set()
+        identity = id(value)
+        if identity in active:
+            return "[CIRCULAR_REFERENCE]"
+        active.add(identity)
+        try:
+            result = {
+                str(k): _redact(v, key=str(k), depth=depth + 1, active=active)
+                for k, v in list(value.items())[:1000]
+            }
+            if len(value) > 1000:
+                result["[truncated]"] = f"{len(value) - 1000} additional fields omitted"
+            return result
+        finally:
+            active.remove(identity)
     if isinstance(value, list):
-        return [_redact(item) for item in value]
+        active = active if active is not None else set()
+        identity = id(value)
+        if identity in active:
+            return "[CIRCULAR_REFERENCE]"
+        active.add(identity)
+        try:
+            result = [
+                _redact(item, depth=depth + 1, active=active)
+                for item in value[:1000]
+            ]
+            if len(value) > 1000:
+                result.append(f"[{len(value) - 1000} additional items omitted]")
+            return result
+        finally:
+            active.remove(identity)
     if isinstance(value, str):
-        return _SECRET_VALUE.sub("[REDACTED]", value)
+        safe = _SECRET_VALUE.sub("[REDACTED]", value)
+        return safe if len(safe) <= 1_000_000 else safe[:1_000_000] + "[TRUNCATED]"
     if value is None or isinstance(value, (str, bool, int, float)):
         return value
-    return str(value)
-
+    return _redact(str(value), depth=depth + 1, active=active)
 
 def _json_size(value: Any) -> int:
     try:
@@ -360,7 +396,7 @@ class ToolBroker:
             try:
                 context.check_cancelled()
                 result_queue.put((True, spec.handler(arguments, context)))
-            except BaseException as exc:
+            except Exception as exc:
                 result_queue.put((False, exc))
 
         worker = threading.Thread(
@@ -408,12 +444,11 @@ class ToolBroker:
                 duration_ms=duration, audit_id=audit_id,
             )
 
+        safe_output = _redact(payload)
         try:
-            encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False)
+            safe_encoded = json.dumps(safe_output, ensure_ascii=False, allow_nan=False)
         except (TypeError, ValueError) as exc:
             return reject(f"Tool returned a non-JSON result: {exc}", "failed")
-        safe_output = _redact(payload)
-        safe_encoded = json.dumps(safe_output, ensure_ascii=False, allow_nan=False)
         if len(safe_encoded) > spec.max_output_chars:
             safe_output = {
                 "truncated": True,
@@ -426,7 +461,7 @@ class ToolBroker:
                 "call_id": invocation_id,
                 "tool_name": spec.name,
                 "status": "completed",
-                "output_sha256": hashlib.sha256(encoded.encode("utf-8")).hexdigest(),
+                "output_sha256": hashlib.sha256(safe_encoded.encode("utf-8")).hexdigest(),
                 "output": safe_output,
                 "duration_ms": duration,
                 "timestamp": datetime.now(UTC).isoformat(),
