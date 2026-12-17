@@ -60,13 +60,22 @@ class WorkspaceState(QObject):
 
     def set_prepared_dataset(self, result: dict[str, Any]) -> None:
         paths = result.get("split_paths", {})
+        manifest_path = self._path(result.get("manifest_path", ""))
+        dataset_changed = bool(self.dataset_path and self.dataset_path != manifest_path)
+        invalidated = {
+            "train_token_stream_path": "", "validation_token_stream_path": "",
+            "test_token_stream_path": "", "last_run_path": "",
+        }
+        if dataset_changed:
+            invalidated.update(
+                tokenizer_path="", tokenizer_manifest_path="", config_path="",
+            )
         self._set(
-            dataset_path=result.get("manifest_path", ""),
+            dataset_path=manifest_path,
             train_split_path=paths.get("train", ""),
             validation_split_path=paths.get("validation", ""),
             test_split_path=paths.get("test", ""),
-            train_token_stream_path="", validation_token_stream_path="", test_token_stream_path="",
-            last_run_path="",
+            **invalidated,
         )
 
     def set_tokenizer(self, tokenizer_path: Any, manifest_path: Any) -> None:
