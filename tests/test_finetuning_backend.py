@@ -334,3 +334,70 @@ def test_full_lora_fp16_still_requires_compute_capability_seven(tmp_path):
         assert "compute capability 7.0" in str(exc)
     else:
         raise AssertionError("Expected full LoRA FP16 to reject CC 6.1.")
+
+
+
+def test_memory_estimator_accounts_for_qlora_and_checkpointing():
+    from types import SimpleNamespace
+
+    from model_forge.finetuning.memory import estimate_finetuning_memory
+
+    model_config = SimpleNamespace(
+        hidden_size=2048,
+        num_hidden_layers=24,
+        intermediate_size=5632,
+        num_attention_heads=16,
+        num_key_value_heads=8,
+        vocab_size=32000,
+        tie_word_embeddings=True,
+        hidden_act="silu",
+        model_type="qwen2",
+    )
+    full = estimate_finetuning_memory(
+        model_config,
+        method="lora",
+        precision="fp16",
+        batch_size=1,
+        sequence_length=512,
+        gradient_checkpointing=True,
+        lora_rank=8,
+        free_vram_mib=5500,
+        total_vram_mib=6144,
+    )
+    quantized = estimate_finetuning_memory(
+        model_config,
+        method="qlora",
+        precision="fp16",
+        batch_size=1,
+        sequence_length=512,
+        gradient_checkpointing=True,
+        lora_rank=8,
+        free_vram_mib=5500,
+        total_vram_mib=6144,
+    )
+    assert full.parameter_count > 0
+    assert quantized.base_weights_mib < full.base_weights_mib
+    assert full.activation_estimate_mib == quantized.activation_estimate_mib
+    assert full.reserve_mib == 614
+    assert full.estimated_peak_mib > full.base_weights_mib
+
+
+def test_memory_estimator_does_not_claim_unknown_architecture_fits():
+    from types import SimpleNamespace
+
+    from model_forge.finetuning.memory import estimate_finetuning_memory
+
+    estimate = estimate_finetuning_memory(
+        SimpleNamespace(model_type="custom"),
+        method="lora",
+        precision="fp16",
+        batch_size=1,
+        sequence_length=512,
+        gradient_checkpointing=True,
+        lora_rank=8,
+        free_vram_mib=5000,
+        total_vram_mib=6144,
+    )
+    assert estimate.parameter_count is None
+    assert estimate.base_weights_fit is None
+    assert estimate.estimated_peak_fit is None

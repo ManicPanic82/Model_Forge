@@ -11,6 +11,7 @@ from typing import Any, Callable
 from model_forge.finetuning.capabilities import probe_finetuning_capabilities
 from model_forge.finetuning.config import FineTuningConfig
 from model_forge.finetuning.manifest import build_finetuning_manifest, save_finetuning_manifest
+from model_forge.finetuning.memory import estimate_finetuning_memory
 from model_forge.training.precision import resolve_precision
 
 
@@ -229,6 +230,45 @@ def run_sft(
 
         report(2, "Checking base-model architecture and context length")
         model_config = _validate_model_context(modules["transformers"], config, model_reference)
+        properties = torch.cuda.get_device_properties(config.device_index)
+        try:
+            free_vram_bytes, total_vram_bytes = torch.cuda.mem_get_info(config.device_index)
+        except Exception:
+            free_vram_bytes = None
+            total_vram_bytes = getattr(properties, "total_memory", None)
+        memory_estimate = estimate_finetuning_memory(
+            model_config,
+            method=config.method,
+            precision=config.precision,
+            batch_size=config.per_device_train_batch_size,
+            sequence_length=config.max_seq_length,
+            gradient_checkpointing=config.gradient_checkpointing,
+            lora_rank=config.lora_rank,
+            free_vram_mib=(
+                int(free_vram_bytes / (1024 * 1024))
+                if free_vram_bytes is not None else None
+            ),
+            total_vram_mib=(
+                int(total_vram_bytes / (1024 * 1024))
+                if total_vram_bytes is not None else None
+            ),
+        )
+        report(
+            3,
+            "VRAM estimate: "
+            + (
+                f"about {memory_estimate.estimated_peak_mib:,} MiB "
+                f"({memory_estimate.base_weights_mib:,} MiB base weights)"
+                if memory_estimate.estimated_peak_mib is not None
+                else "unavailable for this model architecture"
+            ),
+        )
+        if memory_estimate.base_weights_fit is False:
+            raise RuntimeError(
+                "The estimated base-model weights alone exceed available VRAM after "
+                "the safety reserve. Choose a smaller model or a compatible quantised backend. "
+                "No model weights were loaded."
+            )
         if config.backend == "trl":
             tokenizer = _load_tokenizer(modules["transformers"], config, model_reference)
         if config.assistant_only_loss and config.backend == "trl":
@@ -259,7 +299,6 @@ def run_sft(
         _check_cancel(cancel_event)
 
         capabilities = probe_finetuning_capabilities(torch_module=torch)
-        properties = torch.cuda.get_device_properties(config.device_index)
         try:
             free_vram, total_vram = torch.cuda.mem_get_info(config.device_index)
         except Exception:
@@ -275,6 +314,7 @@ def run_sft(
             "compute_capability": list(capability),
             "total_vram_mib": int(total_vram / (1024 * 1024)) if total_vram is not None else None,
             "free_vram_mib": int(free_vram / (1024 * 1024)) if free_vram is not None else None,
+            "fine_tuning_memory_estimate": memory_estimate.to_dict(),
         }
         manifest = build_finetuning_manifest(
             config,
