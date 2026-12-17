@@ -76,3 +76,32 @@ def test_parquet_import_uses_datasets_loader(tmp_path, monkeypatch):
     }
     assert result.rows_written == 1
     assert json.loads(result.output_path.read_text(encoding="utf-8")) == {"text": "parquet row"}
+
+
+@pytest.mark.parametrize(
+    "payload, expected",
+    [
+        ('[{"text":"one"},{"text":"two"},{"text":"three"}]', 3),
+        ('{"data":[{"text":"one"},{"text":"two"}],"metadata":{"source":"test"}}', 2),
+        ('{"records":[{"text":"one"}]}', 1),
+        ('{"text":"single record"}', 1),
+        ("[]", 0),
+    ],
+)
+def test_json_import_streams_supported_shapes(tmp_path, monkeypatch, payload, expected):
+    import model_forge.datasets.importer as importer
+
+    source = tmp_path / "records.json"
+    source.write_text(payload, encoding="utf-8")
+
+    def reject_full_load(*args, **kwargs):
+        raise AssertionError("json.load must not be used for streaming JSON import")
+
+    monkeypatch.setattr(importer.json, "load", reject_full_load)
+    preview = inspect_dataset(source, sample_size=2)
+    assert preview.total_rows == expected
+    assert preview.rows_sampled == min(expected, 2)
+
+    if expected:
+        result = import_dataset(source, tmp_path / "imports")
+        assert result.rows_written == expected
