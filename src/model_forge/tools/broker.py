@@ -260,6 +260,41 @@ def _redact(
         return value
     return _redact(str(value), depth=depth + 1, active=active)
 
+def _assert_json_value(value: Any, *, active=None, depth: int = 0, budget=None) -> None:
+    if depth > 32:
+        raise ToolBrokerError("Tool result exceeds the maximum JSON nesting depth.")
+    budget = budget if budget is not None else [100_000]
+    budget[0] -= 1
+    if budget[0] < 0:
+        raise ToolBrokerError("Tool result contains too many JSON values.")
+    if value is None or isinstance(value, (str, bool, int)):
+        return
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            raise ToolBrokerError("Tool result contains a non-finite number.")
+        return
+    if not isinstance(value, (dict, list, tuple)):
+        raise ToolBrokerError(
+            f"Tool result contains unsupported value type {type(value).__name__}."
+        )
+    active = active if active is not None else set()
+    identity = id(value)
+    if identity in active:
+        raise ToolBrokerError("Tool result contains a circular reference.")
+    active.add(identity)
+    try:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if not isinstance(key, str):
+                    raise ToolBrokerError("Tool result object keys must be strings.")
+                _assert_json_value(item, active=active, depth=depth + 1, budget=budget)
+        else:
+            for item in value:
+                _assert_json_value(item, active=active, depth=depth + 1, budget=budget)
+    finally:
+        active.remove(identity)
+
+
 def _json_size(value: Any) -> int:
     try:
         encoded = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
@@ -444,10 +479,11 @@ class ToolBroker:
                 duration_ms=duration, audit_id=audit_id,
             )
 
-        safe_output = _redact(payload)
         try:
+            _assert_json_value(payload)
+            safe_output = _redact(payload)
             safe_encoded = json.dumps(safe_output, ensure_ascii=False, allow_nan=False)
-        except (TypeError, ValueError) as exc:
+        except (ToolBrokerError, TypeError, ValueError) as exc:
             return reject(f"Tool returned a non-JSON result: {exc}", "failed")
         if len(safe_encoded) > spec.max_output_chars:
             safe_output = {
