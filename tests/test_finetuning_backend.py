@@ -461,6 +461,10 @@ def test_dataset_loader_uses_json_features_for_unstructured_tool_data(tmp_path):
     class JsonFeature:
         pass
 
+    class ListFeature:
+        def __init__(self, feature):
+            self.feature = feature
+
     class Features(dict):
         pass
 
@@ -479,7 +483,9 @@ def test_dataset_loader_uses_json_features_for_unstructured_tool_data(tmp_path):
         captured["kwargs"] = kwargs
         return dataset
 
-    datasets_module = SimpleNamespace(Json=JsonFeature, Features=Features)
+    datasets_module = SimpleNamespace(
+        Json=JsonFeature, List=ListFeature, Features=Features
+    )
     cleaned = _load_dataset(
         load_dataset,
         tmp_path / "train.jsonl",
@@ -488,6 +494,7 @@ def test_dataset_loader_uses_json_features_for_unstructured_tool_data(tmp_path):
     )
 
     assert isinstance(captured["kwargs"]["features"], Features)
-    assert isinstance(captured["kwargs"]["features"]["messages"], JsonFeature)
+    assert isinstance(captured["kwargs"]["features"]["messages"], ListFeature)
+    assert isinstance(captured["kwargs"]["features"]["messages"].feature, JsonFeature)
     assert isinstance(captured["kwargs"]["features"]["tools"], JsonFeature)
     assert cleaned.column_names == ["messages", "tools"]
