@@ -58,7 +58,7 @@ class RegistryPage(QWidget):
             "Every entry receives a reproducible SHA-256 fingerprint and optional parent lineage."
         )
         intro.setWordWrap(True)
-        self.database_label = QLabel(f"Registry database: {self._registry.database_path}")
+        self.database_label = QLabel(f"Registry database: {self._database_path}")
         self.database_label.setWordWrap(True)
 
         form = QFormLayout()
