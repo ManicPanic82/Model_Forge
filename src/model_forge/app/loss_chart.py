@@ -1,6 +1,8 @@
 """Small dependency-free loss chart with true training-step coordinates."""
 from __future__ import annotations
 
+import math
+
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
@@ -22,14 +24,25 @@ class LossChart(QWidget):
         training_steps: list[int] | None = None,
         validation_steps: list[int] | None = None,
     ) -> None:
-        self.training = [float(value) for value in training if value is not None]
-        self.validation = [float(value) for value in (validation or []) if value is not None]
-        self.training_steps = list(training_steps or range(1, len(self.training) + 1))
-        self.validation_steps = list(validation_steps or range(1, len(self.validation) + 1))
-        if len(self.training_steps) != len(self.training):
+        raw_training_steps = list(training_steps or range(1, len(training) + 1))
+        raw_validation = list(validation or [])
+        raw_validation_steps = list(validation_steps or range(1, len(raw_validation) + 1))
+        if len(raw_training_steps) != len(training):
             raise ValueError("Training step coordinates must match training loss values.")
-        if len(self.validation_steps) != len(self.validation):
+        if len(raw_validation_steps) != len(raw_validation):
             raise ValueError("Validation step coordinates must match validation loss values.")
+        training_pairs = [
+            (int(step), float(value)) for step, value in zip(raw_training_steps, training)
+            if value is not None and math.isfinite(float(value))
+        ]
+        validation_pairs = [
+            (int(step), float(value)) for step, value in zip(raw_validation_steps, raw_validation)
+            if value is not None and math.isfinite(float(value))
+        ]
+        self.training_steps = [step for step, _ in training_pairs]
+        self.training = [value for _, value in training_pairs]
+        self.validation_steps = [step for step, _ in validation_pairs]
+        self.validation = [value for _, value in validation_pairs]
         self.update()
 
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
