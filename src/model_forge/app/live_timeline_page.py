@@ -80,8 +80,11 @@ class LiveTimelinePage(QWidget):
         self.events.setReadOnly(True)
         self.events.setMaximumBlockCount(500)
         self.events.setPlaceholderText("Training events will appear here as the run progresses.")
+        self.auto_scroll_events = QCheckBox("Auto-scroll event stream")
+        self.auto_scroll_events.setChecked(True)
         events_group = QGroupBox("Optimisation event stream")
         events_layout = QVBoxLayout(events_group)
+        events_layout.addWidget(self.auto_scroll_events)
         events_layout.addWidget(self.events)
 
         layout.addWidget(heading)
@@ -96,6 +99,15 @@ class LiveTimelinePage(QWidget):
         jobs.job_succeeded.connect(self._on_success)
         jobs.job_failed.connect(self._on_failure)
         jobs.job_cancelled.connect(self._on_cancelled)
+
+    def _append_event(self, message: str) -> None:
+        scroll_bar = self.events.verticalScrollBar()
+        previous_value = scroll_bar.value()
+        self._append_event(message)
+        if self.auto_scroll_events.isChecked():
+            scroll_bar.setValue(scroll_bar.maximum())
+        else:
+            scroll_bar.setValue(min(previous_value, scroll_bar.maximum()))
 
     @staticmethod
     def _format_duration(seconds: float) -> str:
