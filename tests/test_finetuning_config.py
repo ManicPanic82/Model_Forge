@@ -3,7 +3,7 @@ from model_forge.finetuning.config import FineTuningConfig
 
 def _make_config(tmp_path, **overrides):
     base = tmp_path / "base-model"
-    base.mkdir()
+    base.mkdir(exist_ok=True)
     train = tmp_path / "train.jsonl"
     validation = tmp_path / "validation.jsonl"
     train.write_text('{"messages":[{"role":"assistant","content":"hi"}]}\n', encoding="utf-8")
