@@ -103,6 +103,24 @@ def create_checkpoint_bundle(
             _copy_file(source, tokenizer_target / source.name, cancel_event)
         if progress is not None:
             progress(70, "Writing bundle provenance and model card...")
+        model_card = (
+            f"# {model_name.strip()}\n\n"
+            f"{description.strip()}\n\n"
+            "## Artifact type\n\n"
+            "This is a Model Forge native training checkpoint bundle. It contains "
+            "the resumable training checkpoint, validated architecture configuration, "
+            "and the exact tokenizer files. It is not a standalone inference export.\n\n"
+            "## Architecture\n\n"
+            f"- Architecture: `{config.architecture}`\n"
+            f"- Parameters: {config.parameter_count():,}\n"
+            f"- Vocabulary: {config.vocab_size:,}\n"
+            f"- Context: {config.max_position_embeddings:,}\n"
+            f"- Tokenizer SHA-256: `{tokenizer_manifest['tokenizer_sha256']}`\n\n"
+            "## Provenance\n\n"
+            "See `bundle.json` for source paths, file hashes, sizes and creation time. "
+            "Review the original dataset and model licenses separately before redistribution.\n"
+        )
+        (temporary / "README.md").write_text(model_card, encoding="utf-8")
         files = sorted(
             path for path in temporary.rglob("*") if path.is_file()
         )
@@ -138,24 +156,7 @@ def create_checkpoint_bundle(
             json.dumps(manifest, ensure_ascii=False, indent=2, allow_nan=False) + "\n",
             encoding="utf-8",
         )
-        model_card = (
-            f"# {model_name.strip()}\n\n"
-            f"{description.strip()}\n\n"
-            "## Artifact type\n\n"
-            "This is a Model Forge native training checkpoint bundle. It contains "
-            "the resumable training checkpoint, validated architecture configuration, "
-            "and the exact tokenizer files. It is not a standalone inference export.\n\n"
-            "## Architecture\n\n"
-            f"- Architecture: `{config.architecture}`\n"
-            f"- Parameters: {config.parameter_count():,}\n"
-            f"- Vocabulary: {config.vocab_size:,}\n"
-            f"- Context: {config.max_position_embeddings:,}\n"
-            f"- Tokenizer SHA-256: `{tokenizer_manifest['tokenizer_sha256']}`\n\n"
-            "## Provenance\n\n"
-            "See `bundle.json` for source paths, file hashes, sizes and creation time. "
-            "Review the original dataset and model licenses separately before redistribution.\n"
-        )
-        (temporary / "README.md").write_text(model_card, encoding="utf-8")
+
         _check_cancel(cancel_event)
         temporary.rename(destination)
     except Exception:
@@ -166,7 +167,7 @@ def create_checkpoint_bundle(
         "bundle_path": str(destination),
         "manifest_path": str(destination / "bundle.json"),
         "format": "model-forge-native-checkpoint",
-        "files": len(manifest["files"]) + 2,
+        "files": len(manifest["files"]) + 1,
     }
     if progress is not None:
         progress(100, "Checkpoint bundle created.")
