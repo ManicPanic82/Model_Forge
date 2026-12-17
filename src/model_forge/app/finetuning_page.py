@@ -147,6 +147,7 @@ class FineTuningPage(QWidget):
 
         self.method_combo = QComboBox()
         self.method_combo.addItem("LoRA", "lora")
+        self.method_combo.currentIndexChanged.connect(self._update_method_precision)
         form.addRow("Fine-tuning method", self.method_combo)
 
         self.device_combo = QComboBox()
@@ -347,7 +348,9 @@ class FineTuningPage(QWidget):
             self.backend_combo.setCurrentIndex(max(0, self.backend_combo.findData("trl")))
             self.backend_combo.blockSignals(False)
             backend = "trl"
+
         current_method = self.method_combo.currentData()
+        self.method_combo.blockSignals(True)
         self.method_combo.clear()
         self.method_combo.addItem("LoRA", "lora")
         if device_index in self._capabilities.qlora_device_indices:
@@ -355,22 +358,31 @@ class FineTuningPage(QWidget):
                 self.method_combo.addItem("QLoRA (4-bit NF4)", "qlora")
         method_index = self.method_combo.findData(current_method)
         self.method_combo.setCurrentIndex(max(0, method_index))
+        self.method_combo.blockSignals(False)
 
+        qlora_selected = self.method_combo.currentData() == "qlora"
         current_precision = self.precision_combo.currentData()
         self.precision_combo.blockSignals(True)
         self.precision_combo.clear()
-        self.precision_combo.addItem("FP32", "fp32")
+        fp16_minimum = (6, 0) if qlora_selected else (7, 0)
         fp16_supported = (
             device is not None
             and device.compute_capability
-            and device.compute_capability >= (7, 0)
+            and device.compute_capability >= fp16_minimum
         )
+        if not qlora_selected:
+            self.precision_combo.addItem("FP32", "fp32")
         if fp16_supported:
             self.precision_combo.addItem("FP16", "fp16")
+
         preferred_precision = current_precision if self._precision_user_selected else (
             "fp16" if fp16_supported else "fp32"
         )
         precision_index = self.precision_combo.findData(preferred_precision)
+        if precision_index < 0:
+            self._precision_user_selected = False
+            preferred_precision = "fp16" if fp16_supported else "fp32"
+            precision_index = self.precision_combo.findData(preferred_precision)
         self.precision_combo.setCurrentIndex(max(0, precision_index))
         self.precision_combo.blockSignals(False)
 
