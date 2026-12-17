@@ -42,7 +42,9 @@ class RegistryPage(QWidget):
         self._job_id: str | None = None
         if registry is None:
             paths = SettingsStore().load_paths()
-            registry = ArtifactRegistry(paths.workspace / "registry.sqlite3")
+            self._database_path = paths.workspace / "registry.sqlite3"
+        else:
+            self._database_path = registry.database_path
         self._registry = registry
 
         layout = QVBoxLayout(self)
@@ -150,8 +152,15 @@ class RegistryPage(QWidget):
             if not self.name_input.text().strip():
                 self.name_input.setText(Path(selected).name)
 
+    def _get_registry(self) -> ArtifactRegistry:
+        if self._registry is None:
+            self._registry = ArtifactRegistry(self._database_path)
+        return self._registry
+
     def refresh(self) -> None:
-        records = self._registry.list_artifacts(limit=500)
+        if self._registry is None and self._database_path.is_file():
+            self._registry = ArtifactRegistry(self._database_path)
+        records = self._registry.list_artifacts(limit=500) if self._registry else []
         self.table.setRowCount(len(records))
         for row, record in enumerate(records):
             values = [
@@ -178,6 +187,9 @@ class RegistryPage(QWidget):
     def _show_selection(self) -> None:
         artifact_id = self._selected_artifact_id()
         if not artifact_id:
+            self.details.clear()
+            return
+        if self._registry is None:
             self.details.clear()
             return
         try:
@@ -212,7 +224,7 @@ class RegistryPage(QWidget):
 
         def operation(cancel: Any, report: Any) -> dict[str, Any]:
             report(0, "Hashing artifact contents...")
-            record = self._registry.register_artifact(
+            record = self._get_registry().register_artifact(
                 name,
                 artifact_type,
                 path,
