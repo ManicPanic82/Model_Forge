@@ -27,3 +27,20 @@ def test_registry_page_lists_artifacts_and_displays_lineage(qtbot, tmp_path):
     page.table.selectRow(row)
     assert adapter.sha256 in page.details.toPlainText()
     assert "Base" in page.details.toPlainText()
+
+
+def test_registry_page_does_not_create_workspace_on_open(qtbot, monkeypatch, tmp_path):
+    from model_forge.core.settings import AppPaths, SettingsStore
+
+    paths = AppPaths(
+        workspace=tmp_path / "workspace",
+        model_cache=tmp_path / "model-cache",
+        dataset_cache=tmp_path / "dataset-cache",
+        outputs=tmp_path / "outputs",
+    )
+    monkeypatch.setattr(SettingsStore, "load_paths", lambda self: paths)
+
+    page = RegistryPage(JobManager())
+    qtbot.addWidget(page)
+
+    assert not paths.workspace.exists()
