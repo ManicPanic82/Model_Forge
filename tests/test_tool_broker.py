@@ -1,0 +1,186 @@
+from __future__ import annotations
+
+import json
+import threading
+import time
+
+import pytest
+
+from model_forge.tools import ToolBroker, ToolCancelled, ToolRegistry, ToolSpec
+
+
+_OBJECT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "query": {"type": "string", "minLength": 1, "maxLength": 100},
+        "limit": {"type": "integer", "minimum": 1, "maximum": 10},
+    },
+    "required": ["query"],
+    "additionalProperties": False,
+}
+
+
+def _broker(tmp_path, handler=None, **overrides):
+    registry = ToolRegistry()
+    values = {
+        "name": "search.local",
+        "description": "Search a small local test index.",
+        "parameters": _OBJECT_SCHEMA,
+        "handler": handler or (lambda args, context: {"matches": [args["query"]]}),
+        "permissions": frozenset({"index.read"}),
+        "timeout_seconds": 1,
+        "max_output_chars": 1024,
+        "requires_approval": False,
+    }
+    values.update(overrides)
+    registry.register(ToolSpec(**values))
+    return ToolBroker(registry, tmp_path / "audit" / "tools.jsonl")
+
+
+def test_tool_broker_executes_only_registered_and_valid_calls(tmp_path):
+    broker = _broker(tmp_path)
+    result = broker.execute(
+        "search.local",
+        {"query": "orion", "limit": 3},
+        granted_permissions={"index.read"},
+        call_id="call-001",
+    )
+    assert result.status == "completed"
+    assert result.call_id == "call-001"
+    assert result.output == {"matches": ["orion"]}
+
+
+@pytest.mark.parametrize(
+    ("name", "arguments", "permissions", "expected"),
+    [
+        ("not.registered", {"query": "x"}, {"index.read"}, "not registered"),
+        ("search.local", {"query": ""}, {"index.read"}, "shorter"),
+        ("search.local", {"query": "x", "unexpected": True}, {"index.read"}, "not an allowed"),
+        ("search.local", {"query": "x"}, set(), "Missing permission"),
+        ("search.local", ["x"], {"index.read"}, "JSON object"),
+    ],
+)
+def test_tool_broker_rejects_unsafe_calls(tmp_path, name, arguments, permissions, expected):
+    result = _broker(tmp_path).execute(
+        name, arguments, granted_permissions=permissions
+    )
+    assert result.status in {"rejected", "denied"}
+    assert expected in result.error
+
+
+def test_tool_broker_requires_explicit_approval_for_sensitive_tools(tmp_path):
+    broker = _broker(tmp_path, requires_approval=True)
+    denied = broker.execute(
+        "search.local", {"query": "x"}, granted_permissions={"index.read"}
+    )
+    assert denied.status == "denied"
+    approved = broker.execute(
+        "search.local",
+        {"query": "x"},
+        granted_permissions={"index.read"},
+        approval=lambda spec, args: spec.name == "search.local" and args["query"] == "x",
+    )
+    assert approved.status == "completed"
+
+
+def test_tool_broker_enforces_timeout_and_cooperative_cancellation(tmp_path):
+    started = threading.Event()
+
+    def slow(args, context):
+        started.set()
+        while True:
+            context.check_cancelled()
+            time.sleep(0.01)
+
+    result = _broker(tmp_path, handler=slow, timeout_seconds=0.1).execute(
+        "search.local", {"query": "slow"}, granted_permissions={"index.read"}
+    )
+    assert started.is_set()
+    assert result.status == "timeout"
+
+
+def test_tool_broker_observes_external_cancellation(tmp_path):
+    started = threading.Event()
+    cancel = threading.Event()
+
+    def slow(args, context):
+        started.set()
+        while True:
+            context.check_cancelled()
+            time.sleep(0.01)
+
+    def cancel_soon():
+        assert started.wait(1)
+        cancel.set()
+
+    threading.Thread(target=cancel_soon, daemon=True).start()
+    result = _broker(tmp_path, handler=slow, timeout_seconds=2).execute(
+        "search.local",
+        {"query": "cancel"},
+        granted_permissions={"index.read"},
+        cancel_event=cancel,
+    )
+    assert result.status == "cancelled"
+
+
+def test_tool_broker_bounds_and_redacts_audit_output(tmp_path):
+    broker = _broker(
+        tmp_path,
+        handler=lambda args, context: {
+            "message": "Bearer abcdefghijklmnopqrstuvwxyz",
+            "api_token": "do-not-log",
+            "large": "x" * 3000,
+        },
+        max_output_chars=256,
+    )
+    result = broker.execute(
+        "search.local",
+        {"query": "private", "limit": 1},
+        granted_permissions={"index.read"},
+    )
+    assert result.status == "completed"
+    assert result.output["truncated"] is True
+    audit = (tmp_path / "audit" / "tools.jsonl").read_text(encoding="utf-8")
+    assert "do-not-log" not in audit
+    assert "abcdefghijklmnopqrstuvwxyz" not in audit
+    assert "output_sha256" in audit
+    records = [json.loads(line) for line in audit.splitlines()]
+    assert records[0]["status"] == "started"
+    assert records[-1]["status"] == "completed"
+
+
+def test_tool_registry_rejects_unsupported_schema_keywords(tmp_path):
+    registry = ToolRegistry()
+    with pytest.raises(ValueError, match="Unsupported JSON Schema"):
+        registry.register(ToolSpec(
+            name="unsafe",
+            description="invalid schema",
+            parameters={"type": "object", "properties": {}, "patternProperties": {}},
+            handler=lambda args, context: None,
+        ))
+
+
+def test_tool_broker_rejects_non_json_arguments_and_results(tmp_path):
+    broker = _broker(tmp_path, handler=lambda args, context: object())
+    invalid_args = broker.execute(
+        "search.local",
+        {"query": object()},
+        granted_permissions={"index.read"},
+    )
+    assert invalid_args.status == "rejected"
+    invalid_result = broker.execute(
+        "search.local",
+        {"query": "valid"},
+        granted_permissions={"index.read"},
+    )
+    assert invalid_result.status == "failed"
+
+
+def test_tool_context_cancellation_raises_a_typed_error():
+    event = threading.Event()
+    event.set()
+    context = __import__(
+        "model_forge.tools", fromlist=["ToolExecutionContext"]
+    ).ToolExecutionContext(event, time.monotonic() + 1)
+    with pytest.raises(ToolCancelled):
+        context.check_cancelled()
