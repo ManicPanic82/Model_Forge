@@ -69,3 +69,36 @@ def test_finetuning_config_rejects_output_inside_base_model(tmp_path):
     )
 
     assert any("must not be inside the base-model directory" in error for error in config.validate())
+
+
+
+def test_dataset_manifest_prevents_using_test_split_for_sft(tmp_path):
+    base = tmp_path / "base-model"
+    base.mkdir(exist_ok=True)
+    train = tmp_path / "train.jsonl"
+    validation = tmp_path / "validation.jsonl"
+    test = tmp_path / "test.jsonl"
+    for path in (train, validation, test):
+        path.write_text('{"messages":[{"role":"assistant","content":"sample"}]}\n', encoding="utf-8")
+    manifest = tmp_path / "dataset-manifest.json"
+    manifest.write_text(
+        __import__("json").dumps({
+            "splits": {
+                "train": {"path": "train.jsonl"},
+                "validation": {"path": "validation.jsonl"},
+                "test": {"path": "test.jsonl"},
+            }
+        }),
+        encoding="utf-8",
+    )
+    config = FineTuningConfig(
+        base_model=str(base),
+        train_dataset=train,
+        validation_dataset=test,
+        dataset_manifest_path=manifest,
+        output_dir=tmp_path / "run",
+    )
+
+    errors = config.validate()
+
+    assert any("test split is reserved" in error.lower() for error in errors)
