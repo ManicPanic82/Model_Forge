@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 
-_CORE_PACKAGES = ("transformers", "trl", "peft", "accelerate")
+_CORE_PACKAGES = ("transformers", "trl", "peft", "accelerate", "datasets")
 _OPTIONAL_PACKAGES = ("bitsandbytes", "unsloth")
 
 

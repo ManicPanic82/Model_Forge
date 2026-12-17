@@ -188,6 +188,8 @@ def run_sft(config: FineTuningConfig, cancel_event: Any, report: Progress) -> di
     if errors:
         raise ValueError("; ".join(errors))
     output_dir = Path(config.output_dir).expanduser().resolve()
+    if output_dir.exists() and not output_dir.is_dir():
+        raise NotADirectoryError(f"Fine-tuning output path is not a directory: {output_dir}")
     if output_dir.exists() and any(output_dir.iterdir()):
         raise FileExistsError(
             f"Fine-tuning output directory is not empty: {output_dir}. "
@@ -239,6 +241,10 @@ def run_sft(config: FineTuningConfig, cancel_event: Any, report: Progress) -> di
 
         capabilities = probe_finetuning_capabilities(torch_module=torch)
         properties = torch.cuda.get_device_properties(config.device_index)
+        try:
+            free_vram, total_vram = torch.cuda.mem_get_info(config.device_index)
+        except Exception:
+            free_vram, total_vram = None, getattr(properties, "total_memory", None)
         hardware = {
             "operating_system": capabilities.operating_system,
             "os_release": capabilities.os_release,
@@ -248,14 +254,15 @@ def run_sft(config: FineTuningConfig, cancel_event: Any, report: Progress) -> di
             "selected_device_index": config.device_index,
             "selected_gpu": str(getattr(properties, "name", f"CUDA device {config.device_index}")),
             "compute_capability": list(capability),
-            "total_vram_mib": int(getattr(properties, "total_memory", 0) / (1024 * 1024)),
+            "total_vram_mib": int(total_vram / (1024 * 1024)) if total_vram is not None else None,
+            "free_vram_mib": int(free_vram / (1024 * 1024)) if free_vram is not None else None,
         }
         manifest = build_finetuning_manifest(
             config,
             package_versions=capabilities.packages,
             hardware=hardware,
             cancel_event=cancel_event,
-            progress=lambda percent, message: report(int(percent * 0.2), message),
+            progress=lambda percent, message: report(12 + int(percent * 0.1), message),
         )
         manifest.update({"status": "running", "backend": config.backend, "method": config.method})
         output_dir.mkdir(parents=True, exist_ok=True)
@@ -351,7 +358,10 @@ def run_sft(config: FineTuningConfig, cancel_event: Any, report: Progress) -> di
                     if isinstance(value, (int, float)) and math.isfinite(float(value))
                 )
                 if summary:
-                    report(95, summary)
+                    maximum = max(1, int(getattr(state, "max_steps", 1) or 1))
+                    current = int(getattr(state, "global_step", 0) or 0)
+                    percent = min(94, 24 + int(70 * min(current / maximum, 1.0)))
+                    report(percent, summary)
                 return control
 
         trainer_kwargs: dict[str, Any] = {
@@ -425,7 +435,9 @@ def run_sft(config: FineTuningConfig, cancel_event: Any, report: Progress) -> di
             ) from exc
         raise
     finally:
-        trainer = tokenizer = manifest = None
+        trainer = tokenizer = manifest = model = train_dataset = eval_dataset = None
+        training_args = peft_config = quantization_config = model_init_kwargs = None
+        trainer_kwargs = train_result = model_config = capabilities = properties = None
         gc.collect()
         if torch is not None:
             try:

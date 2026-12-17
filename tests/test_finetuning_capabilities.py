@@ -34,6 +34,7 @@ def test_finetuning_capabilities_are_per_gpu_and_do_not_pool_vram():
         "trl": "1.20.0",
         "peft": "0.21.3",
         "accelerate": "1.16.0",
+        "datasets": "4.7.0",
         "bitsandbytes": "0.51.0",
         "unsloth": "2026.12",
     }
