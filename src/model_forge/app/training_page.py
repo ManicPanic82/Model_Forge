@@ -382,18 +382,37 @@ class TrainingPage(QWidget):
         device_text = "CPU" if is_cpu else "CUDA (GPU 0)" if selected_device == "CUDA" else "Auto (CUDA if available)"
         free_gib = None
         gpu_name = None
+        compute_capability = None
         if not is_cpu:
             try:
                 result = subprocess.run(
-                    ["nvidia-smi", "--query-gpu=name,memory.free", "--format=csv,noheader,nounits"],
+                    ["nvidia-smi", "--query-gpu=name,memory.free,compute_cap", "--format=csv,noheader,nounits"],
                     capture_output=True, text=True, timeout=2, check=False,
                 )
                 if result.returncode == 0 and result.stdout.strip():
                     first = result.stdout.strip().splitlines()[0].split(",")
                     gpu_name = first[0].strip()
                     free_gib = float(first[1].strip()) / 1024
+                    compute_capability = tuple(int(part) for part in first[2].strip().split(".", 1))
             except (OSError, subprocess.SubprocessError, ValueError, IndexError):
                 pass
+        if compute_capability is not None:
+            if selected_precision == "fp16" and compute_capability < (7, 0):
+                self.preflight_summary.setText(
+                    f"Preflight blocked: {gpu_name} compute capability "
+                    f"{compute_capability[0]}.{compute_capability[1]} is below the FP16 backend requirement (7.0)."
+                )
+                self._preflight_blocked = True
+                self.start_button.setEnabled(False)
+                return
+            if selected_precision == "bf16" and compute_capability < (8, 0):
+                self.preflight_summary.setText(
+                    f"Preflight blocked: {gpu_name} compute capability "
+                    f"{compute_capability[0]}.{compute_capability[1]} does not support the selected BF16 path."
+                )
+                self._preflight_blocked = True
+                self.start_button.setEnabled(False)
+                return
         static_required = float(estimate["full_training_static_gib"]) * 1.35
         if free_gib is not None and static_required > free_gib:
             self.preflight_summary.setText(
