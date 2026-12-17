@@ -10,12 +10,20 @@ from model_forge.tools.broker import (
     ToolSpec,
 )
 from model_forge.tools.calls import ToolCall, ToolCallParseError, parse_tool_call, parse_tool_calls
+from model_forge.tools.runtime import (
+    ConversationResult,
+    GenerationAdapter,
+    ToolConversationRuntime,
+)
 
 __all__ = [
     "ToolBroker",
     "ToolBrokerError",
     "ToolCall",
     "ToolCallParseError",
+    "ConversationResult",
+    "GenerationAdapter",
+    "ToolConversationRuntime",
     "ToolCancelled",
     "ToolExecutionContext",
     "ToolExecutionResult",
