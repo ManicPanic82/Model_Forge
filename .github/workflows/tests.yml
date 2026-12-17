@@ -67,3 +67,21 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: python -m pytest tests/test_tokenizer.py tests/test_token_stream.py
+
+
+  tool-data-integration:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install Datasets JSON feature and test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]" "datasets>=4.7,<5"
+      - name: Test mixed-schema tool-call dataset loading
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m pytest tests/test_tool_dataset_integration.py

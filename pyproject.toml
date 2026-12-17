@@ -17,7 +17,7 @@ dev = ["pytest>=8.0", "pytest-qt>=4.4", "ruff>=0.11"]
 datasets = ["datasets>=3.0", "huggingface-hub>=0.26"]
 tokenizer = ["tokenizers>=0.21,<1.0"]
 training = ["torch>=2.6"]
-finetuning = ["transformers>=5.0,<6", "accelerate>=1.12,<2", "trl>=1.20,<2", "peft>=0.18,<1", "safetensors>=0.4"]
+finetuning = ["datasets>=4.7,<5", "transformers>=5.0,<6", "accelerate>=1.12,<2", "trl>=1.20,<2", "peft>=0.18,<1", "safetensors>=0.4"]
 qlora = ["bitsandbytes>=0.50,<1"]
 unsloth = ["unsloth"]
 
