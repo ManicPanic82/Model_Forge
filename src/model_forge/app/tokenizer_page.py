@@ -28,6 +28,8 @@ class TokenizerPage(QWidget):
         self._workspace = workspace
         self._tokenizer_job_id: str | None = None
         self._stream_job_id: str | None = None
+        self._stream_source_path: str | None = None
+        self._manual_source = False
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(10)
@@ -44,8 +46,14 @@ class TokenizerPage(QWidget):
         self.source = QLabel(initial_split or "No training split selected")
         browse = QPushButton("Choose JSONL split")
         browse.clicked.connect(self.browse)
+        self.use_train_button = QPushButton("Use training split")
+        self.use_validation_button = QPushButton("Use validation split")
+        self.use_train_button.clicked.connect(lambda: self.use_workspace_split("train"))
+        self.use_validation_button.clicked.connect(lambda: self.use_workspace_split("validation"))
         source_row = QHBoxLayout()
         source_row.addWidget(self.source, 1)
+        source_row.addWidget(self.use_train_button)
+        source_row.addWidget(self.use_validation_button)
         source_row.addWidget(browse)
         source_widget = QWidget()
         source_widget.setLayout(source_row)
@@ -87,17 +95,26 @@ class TokenizerPage(QWidget):
     def _sync_workspace_source(self) -> None:
         if not self._workspace:
             return
-        current = self.source.text()
-        if not self._workspace.has("train_split_path"):
-            if current in {self._auto_source_path, "No training split selected"}:
-                self.source.setText("No training split selected")
-                self._auto_source_path = ""
+        self.use_train_button.setEnabled(self._workspace.has("train_split_path"))
+        self.use_validation_button.setEnabled(self._workspace.has("validation_split_path"))
+        if self._manual_source:
             return
-        if current not in {self._auto_source_path, "No training split selected"}:
+        path = self._workspace.train_split_path if self._workspace.has("train_split_path") else ""
+        self.source.setText(path or "No training split selected")
+        self._auto_source_path = path
+
+    def use_workspace_split(self, split: str) -> None:
+        if not self._workspace or split not in {"train", "validation"}:
             return
-        path = self._workspace.train_split_path
+        key = f"{split}_split_path"
+        if not self._workspace.has(key):
+            self.report.setPlainText(f"No prepared {split} split is available in the workspace.")
+            return
+        path = getattr(self._workspace, key)
         self.source.setText(path)
         self._auto_source_path = path
+        self._manual_source = False
+        self.report.setPlainText(f"Selected workspace {split} split:\n{path}")
 
     def _open_next_step(self) -> None:
         target = self.next_step_button.property("target_tab") or "Architecture Studio"
@@ -111,7 +128,8 @@ class TokenizerPage(QWidget):
         if path:
             resolved = str(Path(path).expanduser().resolve())
             self.source.setText(resolved)
-            self._auto_source_path = resolved
+            self._auto_source_path = ""
+            self._manual_source = True
 
     def start_training(self) -> None:
         source = Path(self.source.text()).expanduser().resolve()
@@ -182,6 +200,7 @@ class TokenizerPage(QWidget):
             f"Vocabulary: {manifest['actual_vocab_size']:,}\n"
             f"Output: {output_path}"
         )
+        self._stream_source_path = str(source)
         self._stream_job_id = self._jobs.submit(
             f"Prepare token stream: {source.name}",
             lambda cancel, report: prepare_token_stream(
@@ -205,8 +224,34 @@ class TokenizerPage(QWidget):
             self._tokenizer_job_id = None
             self.navigation_requested.emit("Architecture Studio")
         elif job_id == self._stream_job_id and "token_stream" in result:
-            if self._workspace and self.source.text() != "No training split selected":
-                self._workspace.set_token_stream(self.source.text(), result)
+            source_path = self._stream_source_path or self.source.text()
+            if self._workspace and source_path != "No training split selected":
+                self._workspace.set_token_stream(source_path, result)
+            self._stream_job_id = None
+            self._stream_source_path = None
+            if (self._workspace and self._workspace.has("train_split_path")
+                    and Path(source_path).resolve() == Path(self._workspace.train_split_path).resolve()
+                    and self._workspace.has("validation_split_path")
+                    and not self._workspace.has("validation_token_stream_path")):
+                self.use_workspace_split("validation")
+                self.next_step_button.setText("Prepare validation token stream")
+                self.next_step_button.setProperty("target_tab", "Tokenizer Studio")
+                self.next_step_button.show()
+                self.report.setPlainText(
+                    f"Training token stream ready\nTokens: {result['token_count']:,}\n"
+                    f"Vocabulary: {result['vocab_size']:,}\nStream: {result['token_stream']}\n"
+                    "Next: prepare the validation token stream using the same tokenizer."
+                )
+                return
+            if (self._workspace and self._workspace.has("validation_split_path")
+                    and Path(source_path).resolve() == Path(self._workspace.validation_split_path).resolve()
+                    and not self._workspace.has("train_token_stream_path")):
+                self.use_workspace_split("train")
+                self.next_step_button.setText("Prepare training token stream")
+                self.next_step_button.setProperty("target_tab", "Tokenizer Studio")
+                self.next_step_button.show()
+                self.report.setPlainText("Validation stream ready. Prepare the training token stream next.")
+                return
             self.next_step_button.setText("Open Training Studio")
             self.next_step_button.setProperty("target_tab", "Training Studio")
             self.next_step_button.show()
@@ -215,7 +260,6 @@ class TokenizerPage(QWidget):
                 f"Vocabulary: {result['vocab_size']:,}\n"
                 f"Stream: {result['token_stream']}\nMetadata: {result['metadata_path']}"
             )
-            self._stream_job_id = None
             self.navigation_requested.emit("Training Studio")
 
     def _on_failure(self, job_id: str, details: str) -> None:
@@ -225,3 +269,4 @@ class TokenizerPage(QWidget):
                 self._tokenizer_job_id = None
             if job_id == self._stream_job_id:
                 self._stream_job_id = None
+                self._stream_source_path = None
