@@ -147,3 +147,25 @@ def test_runtime_rejects_reused_call_ids_across_rounds(tmp_path):
     )
     assert result.status == "invalid_tool_call"
     assert result.tool_calls_executed == 1
+
+
+def test_runtime_honors_cancellation_after_generation_before_tool_execution(tmp_path):
+    import threading
+
+    executions = []
+    cancel = threading.Event()
+
+    class CancellingGenerator:
+        def generate(self, messages, tools, cancel_event):
+            cancel.set()
+            return {"role": "assistant", "content": None, "tool_calls": [_call()]}
+
+    runtime = _runtime(tmp_path, lambda args, context: executions.append(args))
+    result = runtime.run(
+        [{"role": "user", "content": "Look up meaning."}],
+        CancellingGenerator(),
+        granted_permissions={"lookup.read"},
+        cancel_event=cancel,
+    )
+    assert result.status == "cancelled"
+    assert executions == []
