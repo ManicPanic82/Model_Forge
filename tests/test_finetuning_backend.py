@@ -279,6 +279,9 @@ def test_qlora_fp16_uses_bitsandbytes_cc6_gate_not_full_lora_gate(tmp_path):
         def is_available(self):
             return True
 
+        def device_count(self):
+            return 1
+
         def set_device(self, index):
             self.selected = index
 
