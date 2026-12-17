@@ -184,6 +184,8 @@ class ArtifactRegistry:
             raise ValueError("Artifact path must be a file or directory.")
         if sha256 is None:
             sha256 = hash_artifact(target, cancel_event)
+        if cancel_event is not None and cancel_event.is_set():
+            raise InterruptedError("Artifact registration cancelled.")
         if not isinstance(sha256, str) or not _SHA256.fullmatch(sha256):
             raise ValueError("Artifact SHA-256 must be 64 lowercase hexadecimal characters.")
         metadata = metadata or {}

@@ -11,6 +11,7 @@ from model_forge.app.dataset_page import DatasetPage
 from model_forge.app.hardware_page import HardwarePage
 from model_forge.app.finetuning_page import FineTuningPage
 from model_forge.app.evaluation_page import EvaluationPage
+from model_forge.app.registry_page import RegistryPage
 from model_forge.app.jobs_page import JobsPage
 from model_forge.app.live_timeline_page import LiveTimelinePage
 from model_forge.app.settings_page import SettingsPage
@@ -50,9 +51,7 @@ class MainWindow(QMainWindow):
         tabs.addTab(advisor_page, "Training Advisor")
         tabs.addTab(LiveTimelinePage(self.job_manager), "Live Timeline")
         tabs.addTab(EvaluationPage(self.job_manager), "Evaluation")
-        tabs.addTab(self._placeholder_page(
-            "Model Registry", "Track model lineage, adapters, checkpoints and releases."
-        ), "Registry")
+        tabs.addTab(RegistryPage(self.job_manager), "Registry")
         tabs.addTab(SettingsPage(), "Settings")
         tabs.addTab(self._placeholder_page(
             "Export Centre", "Package Hugging Face models and validated GGUF/Ollama exports."
