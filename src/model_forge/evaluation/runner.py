@@ -16,7 +16,7 @@ from importlib.metadata import PackageNotFoundError, version
 from model_forge.evaluation.cases import EvaluationDataset
 from model_forge.evaluation.metrics import score_json, score_text, score_tool_calls
 from model_forge.tools.broker import _redact
-from model_forge.tools.calls import ToolCallParseError, parse_tool_calls
+from model_forge.tools.calls import parse_tool_calls
 
 
 Progress = Callable[[int, str], None]
@@ -79,6 +79,14 @@ def run_evaluation(
             }
             try:
                 response = generator.generate(case.messages, case.tools or [], cancel_event)
+                if cancel_event is not None and cancel_event.is_set():
+                    status = "cancelled"
+                    case_record["status"] = "cancelled"
+                    predictions.write(
+                        json.dumps(_redact(case_record), ensure_ascii=False, allow_nan=False) + "\\n"
+                    )
+                    predictions.flush()
+                    break
                 if not isinstance(response, dict) or response.get("role") != "assistant":
                     raise ValueError("Generation adapter returned an invalid assistant message.")
                 content = response.get("content")
@@ -109,9 +117,14 @@ def run_evaluation(
                     if isinstance(value, (int, float)):
                         category_values[case.category][key].append(float(value))
             except Exception as exc:
-                case_record["status"] = "failed"
-                case_record["error"] = f"{type(exc).__name__}: {exc}"
-                failed += 1
+                if cancel_event is not None and cancel_event.is_set():
+                    status = "cancelled"
+                    case_record["status"] = "cancelled"
+                    case_record["error"] = "Evaluation generation was cancelled."
+                else:
+                    case_record["status"] = "failed"
+                    case_record["error"] = f"{type(exc).__name__}: {exc}"
+                    failed += 1
             predictions.write(json.dumps(_redact(case_record), ensure_ascii=False, allow_nan=False) + "\n")
             predictions.flush()
             if progress is not None:

@@ -77,7 +77,7 @@ def score_json(prediction: str, expected: Any) -> dict[str, Any]:
             ),
         )
         valid = True
-    except (json.JSONDecodeError, TypeError, ValueError):
+    except (json.JSONDecodeError, TypeError, ValueError, RecursionError):
         parsed = None
         valid = False
     return {
@@ -107,13 +107,13 @@ def score_tool_calls(
         for index in range(min(len(actual), len(expected)))
         if actual_names[index] == expected_names[index]
     )
-    expected_count = len(expected)
+    comparison_count = max(len(actual), len(expected))
     return {
         "tool_selection_accuracy": (
-            name_matches / expected_count if expected_count else float(not actual)
+            name_matches / comparison_count if comparison_count else 1.0
         ),
         "tool_argument_exact_match": (
-            argument_matches / expected_count if expected_count else float(not actual)
+            argument_matches / comparison_count if comparison_count else 1.0
         ),
         "tool_call_exact_match": float(
             actual_names == expected_names
