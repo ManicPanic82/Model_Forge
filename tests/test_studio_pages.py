@@ -24,7 +24,7 @@ def test_dataset_page_formats_preparation_result_with_real_line_breaks(qtbot, tm
     report = page.preview.toPlainText()
     assert "Preparation complete\nDataset: prepared-sample" in report
     assert "Train: 80 | Validation: 10 | Test: 10" in report
-    assert page.next_step_button.isVisible()
+    assert not page.next_step_button.isHidden()
     assert page.next_step_button.text() == "Open Tokenizer Studio"
     assert "\\n" not in report
 
