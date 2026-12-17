@@ -47,6 +47,8 @@ def test_checkpoint_bundle_contains_verified_files_and_honest_model_card(tmp_pat
     assert manifest["tokenizer_sha256"] == digest
     assert "Not a Hugging Face" in (bundle / "README.md").read_text(encoding="utf-8")
     assert hashlib.sha256((bundle / "checkpoint.pt").read_bytes()).hexdigest() == manifest["files"]["checkpoint.pt"]["sha256"]
+    assert "README.md" in manifest["files"]
+    assert hashlib.sha256((bundle / "README.md").read_bytes()).hexdigest() == manifest["files"]["README.md"]["sha256"]
 
 
 def test_checkpoint_bundle_rejects_mismatched_tokenizer_and_existing_destination(tmp_path):
@@ -83,3 +85,28 @@ def test_checkpoint_bundle_cancellation_leaves_no_partial_output(tmp_path):
     with pytest.raises(InterruptedError):
         create_checkpoint_bundle(checkpoint, config_path, tokenizer, tmp_path / "out", model_name="Forge", cancel_event=cancel)
     assert list((tmp_path / "out").glob("Forge-forge-checkpoint")) == [] if (tmp_path / "out").exists() else True
+
+
+def test_checkpoint_bundle_cancels_during_hashing_and_cleans_temporary_files(tmp_path):
+    import threading
+
+    tokenizer = tmp_path / "tokenizer"
+    digest = _write_tokenizer(tokenizer)
+    config_path = tmp_path / "config.json"
+    ModelConfig(vocab_size=512, tokenizer_sha256=digest).save(config_path)
+    checkpoint = tmp_path / "checkpoint.pt"
+    checkpoint.write_bytes(b"checkpoint")
+    output = tmp_path / "out"
+    cancel = threading.Event()
+
+    def progress(percent, _message):
+        if percent == 70:
+            cancel.set()
+
+    with pytest.raises(InterruptedError):
+        create_checkpoint_bundle(
+            checkpoint, config_path, tokenizer, output,
+            model_name="Forge", cancel_event=cancel, progress=progress,
+        )
+    assert not (output / "Forge-forge-checkpoint").exists()
+    assert list(output.iterdir()) == []
