@@ -11,6 +11,7 @@ from model_forge.app.dataset_page import DatasetPage
 from model_forge.app.hardware_page import HardwarePage
 from model_forge.app.finetuning_page import FineTuningPage
 from model_forge.app.evaluation_page import EvaluationPage
+from model_forge.app.export_page import ExportPage
 from model_forge.app.registry_page import RegistryPage
 from model_forge.app.jobs_page import JobsPage
 from model_forge.app.live_timeline_page import LiveTimelinePage
@@ -53,9 +54,7 @@ class MainWindow(QMainWindow):
         tabs.addTab(EvaluationPage(self.job_manager), "Evaluation")
         tabs.addTab(RegistryPage(self.job_manager), "Registry")
         tabs.addTab(SettingsPage(), "Settings")
-        tabs.addTab(self._placeholder_page(
-            "Export Centre", "Package Hugging Face models and validated GGUF/Ollama exports."
-        ), "Export")
+        tabs.addTab(ExportPage(self.job_manager, self.workspace), "Export")
         for index in (2, 3, 4):
             tabs.widget(index).navigation_requested.connect(self._navigate_to_tab)
 
