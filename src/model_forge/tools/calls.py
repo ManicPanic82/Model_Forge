@@ -31,6 +31,15 @@ def _reject_nonstandard_constant(value: str) -> None:
     raise ValueError(f"Non-standard JSON constant {value!r} is not allowed.")
 
 
+def _unique_object_pairs(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON object key {key!r} is not allowed.")
+        result[key] = value
+    return result
+
+
 def parse_tool_call(payload: Any) -> ToolCall:
     """Parse one OpenAI-compatible function call without trusting its contents."""
     if not isinstance(payload, dict):
@@ -48,14 +57,19 @@ def parse_tool_call(payload: Any) -> ToolCall:
         raise ToolCallParseError("Tool call function name is invalid.")
     raw_arguments = function.get("arguments")
     if isinstance(raw_arguments, str):
-        if len(raw_arguments.encode("utf-8")) > _MAX_ARGUMENT_BYTES:
+        try:
+            encoded_length = len(raw_arguments.encode("utf-8"))
+        except UnicodeEncodeError as exc:
+            raise ToolCallParseError("Tool call arguments contain invalid Unicode.") from exc
+        if encoded_length > _MAX_ARGUMENT_BYTES:
             raise ToolCallParseError("Tool call arguments exceed the 64 KiB safety limit.")
         try:
             arguments = json.loads(
                 raw_arguments,
                 parse_constant=_reject_nonstandard_constant,
+                object_pairs_hook=_unique_object_pairs,
             )
-        except (json.JSONDecodeError, ValueError) as exc:
+        except (json.JSONDecodeError, ValueError, RecursionError) as exc:
             raise ToolCallParseError(f"Tool call arguments are not valid JSON: {exc}") from exc
     else:
         arguments = raw_arguments
@@ -64,7 +78,7 @@ def parse_tool_call(payload: Any) -> ToolCall:
     try:
         if _json_size(arguments) > _MAX_ARGUMENT_BYTES:
             raise ToolCallParseError("Tool call arguments exceed the 64 KiB safety limit.")
-    except ToolBrokerError as exc:
+    except (ToolBrokerError, RecursionError) as exc:
         raise ToolCallParseError(f"Tool call arguments are invalid: {exc}") from exc
     return ToolCall(call_id, name, arguments)
 

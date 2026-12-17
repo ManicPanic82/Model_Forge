@@ -279,3 +279,33 @@ def test_tool_broker_executes_parsed_call_with_permissions(tmp_path):
     )
     assert result.call_id == "call-parsed"
     assert result.status == "completed"
+
+
+def test_tool_call_parser_rejects_duplicate_json_keys():
+    from model_forge.tools import ToolCallParseError, parse_tool_call
+
+    with pytest.raises(ToolCallParseError, match="Duplicate JSON object key"):
+        parse_tool_call({
+            "id": "duplicate-key",
+            "type": "function",
+            "function": {
+                "name": "search.local",
+                "arguments": '{"query":"first","query":"second"}',
+            },
+        })
+
+
+def test_tool_audit_redacts_secrets_embedded_in_error_and_text_values(tmp_path):
+    broker = _broker(
+        tmp_path,
+        handler=lambda args, context: {"message": "token=do-not-log"},
+    )
+    result = broker.execute(
+        "search.local",
+        {"query": "redaction"},
+        granted_permissions={"index.read"},
+    )
+    assert result.status == "completed"
+    assert "do-not-log" not in json.dumps(result.output)
+    audit = (tmp_path / "audit" / "tools.jsonl").read_text(encoding="utf-8")
+    assert "do-not-log" not in audit

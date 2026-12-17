@@ -21,7 +21,9 @@ _TOOL_NAME = re.compile(r"^[a-z][a-z0-9_.-]{0,63}$")
 _SECRET_KEY = re.compile(r"(?:password|secret|token|api[_-]?key|authorization|credential)", re.I)
 _SECRET_VALUE = re.compile(
     r"(?i)\b(?:bearer\s+)[A-Za-z0-9._~+/=-]{12,}|"
-    r"\b(?:hf|sk|ghp|github_pat)_[A-Za-z0-9_]{12,}"
+    r"\b(?:hf|sk|ghp|github_pat)_[A-Za-z0-9_]{12,}|"
+    r"\b(?:api[_-]?key|token|password|secret|authorization)\\s*[:=]\\s*"
+    r"[\\\"']?[^\\s\\\"',;]{6,}"
 )
 _MAX_ARGUMENT_BYTES = 64 * 1024
 _MAX_SCHEMA_DEPTH = 16
@@ -237,7 +239,7 @@ def _redact(
             return result
         finally:
             active.remove(identity)
-    if isinstance(value, list):
+    if isinstance(value, (list, tuple)):
         active = active if active is not None else set()
         identity = id(value)
         if identity in active:
