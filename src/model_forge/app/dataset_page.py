@@ -297,6 +297,7 @@ class DatasetPage(QWidget):
                 + "Duplicates removed: " + str(result["duplicates_removed"]) + "\nInvalid: " + str(counts["invalid"]) + "\n"
                 + "Manifest: " + str(result["manifest_path"])
             )
+            self.navigation_requested.emit("Tokenizer Studio")
         elif hasattr(result, "manifest_path"):
             if self._workspace:
                 self._workspace.set_dataset_import(result.output_path)
@@ -306,6 +307,10 @@ class DatasetPage(QWidget):
                 f"Import complete\nDataset: {result.dataset_id}\nRows: {result.rows_written:,}\n"
                 f"SHA-256: {result.sha256}\nRecords: {result.output_path}\nManifest: {result.manifest_path}"
             )
+            self.preview.appendPlainText(
+                "\nAutomatically preparing training splits using the settings above (80/10/10 by default)."
+            )
+            self.start_prepare()
 
     def _on_failure(self, job_id: str, details: str) -> None:
         self.preview.setPlainText(f"Background job failed\n\n{details}")
