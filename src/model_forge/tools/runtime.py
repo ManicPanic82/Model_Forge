@@ -82,6 +82,8 @@ class ToolConversationRuntime:
             try:
                 assistant = generator.generate(conversation, tool_schemas, cancel_event)
             except Exception as exc:
+                if cancel_event is not None and cancel_event.is_set():
+                    return ConversationResult("cancelled", conversation, executed, rounds)
                 return ConversationResult(
                     "generation_failed", conversation, executed, rounds,
                     f"{type(exc).__name__}: {exc}",

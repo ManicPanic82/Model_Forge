@@ -170,3 +170,22 @@ def test_runtime_honors_cancellation_after_generation_before_tool_execution(tmp_
     )
     assert result.status == "cancelled"
     assert executions == []
+
+
+def test_runtime_maps_cancelled_generation_to_cancelled_status(tmp_path):
+    import threading
+
+    cancel = threading.Event()
+
+    class CancelledGenerator:
+        def generate(self, messages, tools, cancel_event):
+            cancel.set()
+            raise InterruptedError("cancelled request")
+
+    runtime = _runtime(tmp_path, lambda args, context: {"ok": True})
+    result = runtime.run(
+        [{"role": "user", "content": "Cancel."}],
+        CancelledGenerator(),
+        cancel_event=cancel,
+    )
+    assert result.status == "cancelled"
