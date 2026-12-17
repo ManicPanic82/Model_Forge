@@ -57,3 +57,42 @@ def test_load_token_stream_rejects_inconsistent_metadata(tmp_path):
     }), encoding="utf-8")
     with pytest.raises(ValueError, match="file size"):
         load_token_stream(path)
+
+
+def test_token_stream_metadata_records_native_byte_order(tmp_path):
+    import array
+    import sys
+
+    path = tmp_path / "train.bin"
+    path.write_bytes(array.array("i", [1, 2, 3, 4]).tobytes())
+    path.with_suffix(".bin.json").write_text(json.dumps({
+        "token_dtype": "int32",
+        "byte_order": "big" if sys.byteorder == "little" else "little",
+        "token_count": 4,
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="byte order"):
+        load_token_stream(path)
+
+
+def test_token_stream_sidecar_failure_does_not_leave_orphan_binary(tmp_path, monkeypatch):
+    pytest.importorskip("tokenizers")
+    from pathlib import Path
+    from model_forge.models.token_stream import prepare_token_stream
+
+    source = tmp_path / "train.jsonl"
+    source.write_text(json.dumps({"text": "small test corpus"}) + "\n", encoding="utf-8")
+    from model_forge.models.tokenizer import train_bpe_tokenizer
+    trained = train_bpe_tokenizer(source, tmp_path / "tokenizers", 512, 1)
+    output = tmp_path / "packed" / "train.bin"
+    original_replace = Path.replace
+
+    def fail_sidecar_replace(self, target):
+        if str(target).endswith(".bin.json"):
+            raise OSError("simulated sidecar commit failure")
+        return original_replace(self, target)
+
+    monkeypatch.setattr(Path, "replace", fail_sidecar_replace)
+    with pytest.raises(OSError, match="simulated sidecar"):
+        prepare_token_stream(source, trained["output_dir"], output)
+    assert not output.exists()
+    assert not output.with_suffix(".bin.json").exists()
