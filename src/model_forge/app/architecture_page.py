@@ -10,8 +10,12 @@ from model_forge.models.token_stream import config_for_tokenizer
 from model_forge.app.workspace_state import WorkspaceState
 from pathlib import Path
 
+from PySide6.QtCore import Signal
+
 
 class ArchitecturePage(QWidget):
+    navigation_requested = Signal(str)
+
     def __init__(self, workspace: WorkspaceState | None = None) -> None:
         super().__init__()
         self._workspace = workspace
@@ -60,6 +64,9 @@ class ArchitecturePage(QWidget):
         for control in (self.vocab, self.hidden, self.layers, self.heads, self.kv_heads, self.intermediate, self.context):
             control.valueChanged.connect(self.update_estimate)
         self.dtype.currentTextChanged.connect(self.update_estimate)
+        self.next_step_button = QPushButton("Open Training Studio")
+        self.next_step_button.hide()
+        self.next_step_button.clicked.connect(lambda: self.navigation_requested.emit("Training Studio"))
         self.report = QTextEdit()
         self.report.setReadOnly(True)
         self.report.setMinimumHeight(180)
@@ -67,6 +74,7 @@ class ArchitecturePage(QWidget):
         layout.addWidget(intro)
         layout.addLayout(form)
         layout.addLayout(actions)
+        layout.addWidget(self.next_step_button)
         layout.addWidget(self.report, 1)
         self.update_estimate()
 
@@ -151,6 +159,7 @@ class ArchitecturePage(QWidget):
                 config.save(path)
                 if self._workspace:
                     self._workspace.set_config(path)
+                self.next_step_button.show()
                 QMessageBox.information(self, "Configuration saved", f"Saved {path}")
             except OSError as exc:
                 QMessageBox.warning(self, "Save failed", str(exc))
