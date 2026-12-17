@@ -146,8 +146,6 @@ class InferencePage(QWidget):
         if not path:
             self.status.setText("Choose a Model Forge checkpoint bundle first.")
             return
-        from model_forge.inference import load_forge_bundle
-
         device = self.device.currentData()
         self.loaded = None
         self.generate_button.setEnabled(False)
@@ -161,6 +159,8 @@ class InferencePage(QWidget):
         self.status.setText("Loading model in a background job.")
 
         def operation(cancel_event, report):
+            from model_forge.inference import load_forge_bundle
+
             if cancel_event.is_set():
                 raise InterruptedError("Model loading cancelled.")
             report(10, "Verifying bundle and loading checkpoint…")
@@ -178,8 +178,6 @@ class InferencePage(QWidget):
         if not prompt.strip():
             self.status.setText("Enter a prompt before generating.")
             return
-        from model_forge.inference import generate
-
         loaded = self.loaded
         max_tokens = self.max_tokens.value()
         temperature = self.temperature.value()
@@ -195,6 +193,8 @@ class InferencePage(QWidget):
         self.status.setText("Generating…")
 
         def operation(cancel_event, report):
+            from model_forge.inference import generate
+
             emitted = 0
 
             def on_token(_token_id: int, decoded: str) -> None:
@@ -249,6 +249,8 @@ class InferencePage(QWidget):
             self.generate_button.setEnabled(self.loaded is not None)
             self.load_button.setEnabled(True)
             self.browse_button.setEnabled(True)
+            self.bundle_path.setEnabled(True)
+            self.device.setEnabled(True)
             self.cancel_button.setEnabled(False)
             self.progress.setValue(100)
             self.status.setText(
