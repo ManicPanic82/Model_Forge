@@ -18,7 +18,25 @@ from model_forge.core.settings import SettingsStore
 from model_forge.app.workspace_state import WorkspaceState
 from model_forge.datasets.hub import import_hub_dataset
 from model_forge.datasets.importer import DatasetImportError, import_dataset, inspect_dataset
-from model_forge.datasets.transforms import prepare_dataset
+from model_forge.datasets.transforms import find_prepared_dataset, prepare_dataset
+
+
+def _prepare_dataset_with_reuse(
+    source: str, output_root: Path, train: float, validation: float, test: float,
+    seed: int, deduplicate: bool, cancel: object, report: object,
+) -> dict:
+    existing = find_prepared_dataset(
+        source, output_root, train, validation, test, seed, deduplicate
+    )
+    if existing is not None:
+        if report is not None:
+            report(100, f"Reusing existing prepared dataset: {existing['dataset_id']}")
+        return existing
+    return prepare_dataset(
+        source, output_root, train_ratio=train, validation_ratio=validation,
+        test_ratio=test, seed=seed, deduplicate=deduplicate,
+        cancel_event=cancel, progress=report,
+    )
 
 
 class DatasetPage(QWidget):
@@ -260,10 +278,9 @@ class DatasetPage(QWidget):
         self.preview.setPlainText("Dataset preparation queued with your selected split ratios and deduplication settings.")
         self._jobs.submit(
             f"Prepare dataset: {Path(source).name}",
-            lambda cancel, report: prepare_dataset(
-                source, output_root, train_ratio=train, validation_ratio=validation,
-                test_ratio=test, seed=seed, deduplicate=deduplicate,
-                cancel_event=cancel, progress=report,
+            lambda cancel, report: _prepare_dataset_with_reuse(
+                source, output_root, train, validation, test, seed, deduplicate,
+                cancel, report,
             ),
         )
 
@@ -291,8 +308,9 @@ class DatasetPage(QWidget):
             self.next_step_button.setText("Open Tokenizer Studio")
             self.next_step_button.show()
             counts = result["counts"]
+            reuse_note = "\nExisting prepared dataset reused. Source hash and preparation settings match." if result.get("reused") else ""
             self.preview.setPlainText(
-                "Preparation complete\nDataset: " + str(result["dataset_id"]) + "\n"
+                "Preparation complete" + reuse_note + "\nDataset: " + str(result["dataset_id"]) + "\n"
                 + "Train: " + str(counts["train"]) + " | Validation: " + str(counts["validation"]) + " | Test: " + str(counts["test"]) + "\n"
                 + "Duplicates removed: " + str(result["duplicates_removed"]) + "\nInvalid: " + str(counts["invalid"]) + "\n"
                 + "Manifest: " + str(result["manifest_path"])
