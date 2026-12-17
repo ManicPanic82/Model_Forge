@@ -227,12 +227,15 @@ class TrainingPage(QWidget):
         intro.setWordWrap(True)
         form = QFormLayout()
 
-        config_value = workspace.config_path if workspace and workspace.has("config_path") else "No model config selected"
-        token_value = workspace.train_token_stream_path if workspace and workspace.has("train_token_stream_path") else "No token stream selected"
+        config_value = workspace.config_path if workspace and workspace.has("config_path") else ""
+        token_value = workspace.train_token_stream_path if workspace and workspace.has("train_token_stream_path") else ""
         validation_value = workspace.validation_token_stream_path if workspace and workspace.has("validation_token_stream_path") else ""
         self.config_path = QLineEdit(config_value)
+        self.config_path.setPlaceholderText("No model config selected")
         self.token_path = QLineEdit(token_value)
+        self.token_path.setPlaceholderText("No token stream selected")
         self.validation_path = QLineEdit(validation_value)
+        self.validation_path.setPlaceholderText("Optional validation token stream")
         self.resume_path = QLineEdit("")
         self.output_path = QLineEdit(str(Path.home() / "ModelForgeRuns" / "Forge-001"))
         form.addRow("Architecture config", self._browse_row(self.config_path, "config"))
@@ -311,8 +314,8 @@ class TrainingPage(QWidget):
         if not self._workspace:
             return
         fields = (
-            ("config_path", "config_path", "No model config selected"),
-            ("token_path", "train_token_stream_path", "No token stream selected"),
+            ("config_path", "config_path", ""),
+            ("token_path", "train_token_stream_path", ""),
             ("validation_path", "validation_token_stream_path", ""),
         )
         for field_name, state_name, placeholder in fields:
@@ -378,7 +381,7 @@ class TrainingPage(QWidget):
         config_path = self.config_path.text()
         token_path = self.token_path.text()
         output_path = self.output_path.text()
-        if config_path.startswith("No ") or token_path.startswith("No "):
+        if not config_path.strip() or not token_path.strip():
             QMessageBox.information(
                 self, "Training inputs required",
                 "Choose a saved architecture config and a prepared .bin token stream first.",
