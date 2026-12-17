@@ -305,12 +305,13 @@ class RegistryPage(QWidget):
     def _on_success(self, job_id: str, result: object) -> None:
         if job_id != self._job_id:
             return
+        job_kind = self._job_kind
         self._finish()
         payload = result if isinstance(result, dict) else {}
         self.path_input.clear()
         self.parent_checkbox.setChecked(False)
         self.refresh()
-        if self._job_kind == "evaluation":
+        if job_kind == "evaluation":
             self.status.setText("Evaluation report registered successfully.")
         else:
             self.name_input.clear()
