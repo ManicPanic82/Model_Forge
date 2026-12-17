@@ -9,6 +9,7 @@ from model_forge import __version__
 from model_forge.app.architecture_page import ArchitecturePage
 from model_forge.app.dataset_page import DatasetPage
 from model_forge.app.hardware_page import HardwarePage
+from model_forge.app.finetuning_page import FineTuningPage
 from model_forge.app.jobs_page import JobsPage
 from model_forge.app.live_timeline_page import LiveTimelinePage
 from model_forge.app.settings_page import SettingsPage
@@ -44,6 +45,7 @@ class MainWindow(QMainWindow):
         advisor_page = TrainingAdvisorPage()
         advisor_page.recommendation_ready.connect(training_page.apply_recommendation)
         tabs.addTab(training_page, "Training Studio")
+        tabs.addTab(FineTuningPage(self.job_manager, self.workspace), "Fine-Tuning Studio")
         tabs.addTab(advisor_page, "Training Advisor")
         tabs.addTab(LiveTimelinePage(self.job_manager), "Live Timeline")
         tabs.addTab(self._placeholder_page(
@@ -147,7 +149,7 @@ class MainWindow(QMainWindow):
             self._next_tab = 6
             self.next_button.setText("Next step: Train your model")
         else:
-            self._next_tab = 9
+            self._next_tab = 10
             self.next_button.setText("Next step: Evaluate your model (planned)")
         validation = self.workspace.has("validation_token_stream_path")
         validation_split = self.workspace.has("validation_split_path")
