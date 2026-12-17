@@ -48,3 +48,30 @@ def test_workspace_state_tracks_token_stream_by_source_split(tmp_path):
     assert workspace.has("validation_token_stream_path")
     assert workspace.train_token_stream_path == str(train_stream.resolve())
     assert workspace.validation_token_stream_path == str(validation_stream.resolve())
+
+
+def test_new_dataset_import_invalidates_tokenizer_and_downstream_artifacts(tmp_path):
+    workspace = WorkspaceState(QSettings(str(tmp_path / "state.ini"), QSettings.Format.IniFormat))
+    records = tmp_path / "records.jsonl"
+    tokenizer = tmp_path / "tokenizer.json"
+    manifest = tmp_path / "tokenizer-manifest.json"
+    config = tmp_path / "config.json"
+    stream = tmp_path / "train.bin"
+    for path in (records, tokenizer, manifest, config, stream):
+        path.touch()
+
+    workspace.set_tokenizer(tokenizer, manifest)
+    workspace.set_config(config)
+    workspace.set_token_stream(tmp_path / "train.jsonl", {"token_stream": stream})
+    assert workspace.has("tokenizer_path")
+    assert workspace.has("tokenizer_manifest_path")
+    assert workspace.has("config_path")
+    assert workspace.has("train_token_stream_path")
+
+    workspace.set_dataset_import(records)
+
+    assert workspace.dataset_path == str(records.resolve())
+    assert not workspace.has("tokenizer_path")
+    assert not workspace.has("tokenizer_manifest_path")
+    assert not workspace.has("config_path")
+    assert not workspace.has("train_token_stream_path")
