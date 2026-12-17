@@ -183,7 +183,14 @@ def test_run_sft_end_to_end_with_fake_optional_backend_modules(tmp_path):
         device=lambda value: SimpleNamespace(type="cuda", index=0),
     )
     tokenizer = Tokenizer()
+    model = SimpleNamespace(config=SimpleNamespace(use_cache=True))
+    model_load = {}
+    def load_model(*args, **kwargs):
+        model_load.update(kwargs)
+        return model
+
     transformers = SimpleNamespace(
+        AutoModelForCausalLM=SimpleNamespace(from_pretrained=load_model),
         AutoConfig=SimpleNamespace(
             from_pretrained=lambda *args, **kwargs: SimpleNamespace(
                 is_encoder_decoder=False,
@@ -248,15 +255,16 @@ def test_run_sft_end_to_end_with_fake_optional_backend_modules(tmp_path):
     )
 
     manifest = json.loads(Path(result["manifest_path"]).read_text(encoding="utf-8"))
-    args = Trainer.last_kwargs["args"].kwargs
+    assert Trainer.last_kwargs["args"].kwargs["max_length"] == config.max_seq_length
     assert Path(result["adapter_dir"]).is_dir()
     assert (Path(result["adapter_dir"]) / "adapter_model.safetensors").is_file()
     assert manifest["status"] == "completed"
     assert manifest["base_model"]["fingerprint"]["fingerprint_sha256"]
     assert manifest["datasets"]["train"]["sha256"]
     assert manifest["datasets"]["validation"]["sha256"]
-    assert args["model_init_kwargs"]["device_map"] == {"": "cuda:0"}
-    assert Trainer.last_kwargs["model"] == str(base.resolve())
+    assert model_load["device_map"] == {"": "cuda:0"}
+    assert Trainer.last_kwargs["model"] is model
+    assert model.config.use_cache is False
     assert progress[-1][0] == 100
     assert (base / "model.safetensors").read_bytes() == b"base-weights"
 
