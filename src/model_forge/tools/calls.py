@@ -6,7 +6,12 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from model_forge.tools.broker import _MAX_ARGUMENT_BYTES, _TOOL_NAME, _json_size
+from model_forge.tools.broker import (
+    ToolBrokerError,
+    _MAX_ARGUMENT_BYTES,
+    _TOOL_NAME,
+    _json_size,
+)
 
 
 class ToolCallParseError(ValueError):
@@ -59,7 +64,7 @@ def parse_tool_call(payload: Any) -> ToolCall:
     try:
         if _json_size(arguments) > _MAX_ARGUMENT_BYTES:
             raise ToolCallParseError("Tool call arguments exceed the 64 KiB safety limit.")
-    except ValueError as exc:
+    except ToolBrokerError as exc:
         raise ToolCallParseError(f"Tool call arguments are invalid: {exc}") from exc
     return ToolCall(call_id, name, arguments)
 
