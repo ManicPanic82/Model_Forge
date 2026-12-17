@@ -89,10 +89,18 @@ class WorkspaceState(QObject):
         self._set(config_path=config_path, last_run_path="")
 
     def set_token_stream(self, source_path: Any, result: dict[str, Any]) -> None:
-        source_name = Path(str(source_path)).stem.lower()
-        key = "validation_token_stream_path" if "validation" in source_name or "valid" in source_name else (
-            "test_token_stream_path" if "test" in source_name else "train_token_stream_path"
-        )
+        source = self._path(source_path)
+        if source and source == self._path(self.validation_split_path):
+            key = "validation_token_stream_path"
+        elif source and source == self._path(self.test_split_path):
+            key = "test_token_stream_path"
+        elif source and source == self._path(self.train_split_path):
+            key = "train_token_stream_path"
+        else:
+            source_name = Path(str(source_path)).stem.lower()
+            key = "validation_token_stream_path" if "validation" in source_name or "valid" in source_name else (
+                "test_token_stream_path" if "test" in source_name else "train_token_stream_path"
+            )
         self._set(**{key: result.get("token_stream", "")}, last_run_path="")
 
     def set_last_run(self, run_path: Any) -> None:
