@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 
@@ -107,12 +107,22 @@ class ModelConfig:
             raise ValueError("; ".join(errors))
         destination = Path(path).expanduser().resolve()
         destination.parent.mkdir(parents=True, exist_ok=True)
-        destination.write_text(json.dumps(asdict(self), indent=2), encoding="utf-8")
+        payload = {"schema_version": 1, **asdict(self)}
+        destination.write_text(json.dumps(payload, indent=2), encoding="utf-8")
         return destination
 
     @classmethod
     def load(cls, path: str | Path) -> "ModelConfig":
         payload = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+        if not isinstance(payload, dict):
+            raise ValueError("Model configuration must be a JSON object.")
+        schema_version = payload.pop("schema_version", 1)
+        if schema_version != 1:
+            raise ValueError(f"Unsupported model configuration schema version: {schema_version!r}.")
+        allowed = {item.name for item in fields(cls)}
+        unknown = sorted(set(payload) - allowed)
+        if unknown:
+            raise ValueError("Model configuration contains unknown fields: " + ", ".join(unknown))
         config = cls(**payload)
         errors = config.validate()
         if errors:
