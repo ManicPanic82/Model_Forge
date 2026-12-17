@@ -373,6 +373,20 @@ def test_tokenizer_page_switches_workspace_splits_and_gates_training_navigation(
     assert page.next_step_button.text() == "Prepare validation token stream"
     assert navigations == []
 
+    validation_stream = tmp_path / "validation.bin"
+    validation_stream.touch()
+    page._stream_job_id = "validation-stream"
+    page._stream_source_path = str(validation.resolve())
+    page._on_success("validation-stream", {
+        "token_stream": str(validation_stream),
+        "token_count": 100,
+        "vocab_size": 8192,
+        "metadata_path": str(tmp_path / "validation-metadata.json"),
+    })
+    assert workspace.validation_token_stream_path == str(validation_stream.resolve())
+    assert page.next_step_button.text() == "Open Training Studio"
+    assert navigations == ["Training Studio"]
+
 
 def test_tokenizer_manual_source_is_not_overwritten_by_workspace_changes(qtbot, tmp_path):
     from PySide6.QtCore import QSettings
