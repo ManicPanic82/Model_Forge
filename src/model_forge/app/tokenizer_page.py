@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 from model_forge.core.jobs import JobManager
 from model_forge.core.settings import SettingsStore
 from model_forge.models.tokenizer import train_bpe_tokenizer
-from model_forge.models.token_stream import prepare_token_stream
+from model_forge.models.token_stream import load_tokenizer_manifest, prepare_token_stream
 
 
 class TokenizerPage(QWidget):
@@ -34,14 +34,14 @@ class TokenizerPage(QWidget):
         intro.setWordWrap(True)
         form = QFormLayout()
         self.source = QLabel("No training split selected")
-        browse = QPushButton("Choose train.jsonl")
+        browse = QPushButton("Choose JSONL split")
         browse.clicked.connect(self.browse)
         source_row = QHBoxLayout()
         source_row.addWidget(self.source, 1)
         source_row.addWidget(browse)
         source_widget = QWidget()
         source_widget.setLayout(source_row)
-        form.addRow("Training data", source_widget)
+        form.addRow("Dataset split", source_widget)
         self.vocab = QSpinBox()
         self.vocab.setRange(512, 262144)
         self.vocab.setSingleStep(512)
@@ -71,48 +71,81 @@ class TokenizerPage(QWidget):
 
     def browse(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
-            self, "Choose training split", str(Path.home()),
+            self, "Choose dataset split", str(Path.home()),
             "JSONL datasets (*.jsonl *.ndjson)",
         )
         if path:
-            self.source.setText(path)
+            self.source.setText(str(Path(path).expanduser().resolve()))
 
     def start_training(self) -> None:
-        source = self.source.text()
-        if source == "No training split selected":
-            QMessageBox.information(self, "Choose training data", "Select a prepared train.jsonl split.")
+        source = Path(self.source.text()).expanduser().resolve()
+        if self.source.text() == "No training split selected" or not source.is_file():
+            QMessageBox.information(self, "Choose training data", "Select an existing prepared JSONL split.")
             return
         output_root = self._settings.load_paths().outputs / "tokenizers"
         vocab_size = self.vocab.value()
         min_frequency = self.frequency.value()
         self.report.setPlainText("Tokenizer training queued in the background.")
         self._tokenizer_job_id = self._jobs.submit(
-            f"Train tokenizer: {Path(source).name}",
+            f"Train tokenizer: {source.name}",
             lambda cancel, report: train_bpe_tokenizer(
                 source, output_root, vocab_size, min_frequency, cancel, report
             ),
         )
 
     def start_token_stream(self) -> None:
-        source = self.source.text()
-        if source == "No training split selected":
-            QMessageBox.information(self, "Choose training data", "Select a prepared train.jsonl split.")
+        source_text = self.source.text()
+        source = Path(source_text).expanduser().resolve()
+        if source_text == "No training split selected" or not source.is_file():
+            QMessageBox.information(self, "Choose dataset split", "Select an existing prepared JSONL split.")
             return
-        tokenizer_dir = QFileDialog.getExistingDirectory(
-            self, "Choose trained tokenizer directory",
+
+        # Select the tokenizer file itself, rather than relying on a folder
+        # picker whose returned directory can be ambiguous.
+        tokenizer_file, _ = QFileDialog.getOpenFileName(
+            self,
+            "Select the trained tokenizer.json",
             str(self._settings.load_paths().outputs / "tokenizers"),
+            "Model Forge tokenizer (tokenizer.json)",
         )
-        if not tokenizer_dir:
+        if not tokenizer_file:
             return
+        tokenizer_path = Path(tokenizer_file).expanduser().resolve()
+        if tokenizer_path.name.lower() != "tokenizer.json":
+            self.report.setPlainText(
+                "Tokenizer selection rejected. Select the tokenizer.json file itself.\n"
+                f"Selected: {tokenizer_path}"
+            )
+            return
+        tokenizer_root = tokenizer_path.parent
+        manifest_path = tokenizer_root / "manifest.json"
+        try:
+            manifest = load_tokenizer_manifest(manifest_path)
+        except (FileNotFoundError, ValueError, OSError) as exc:
+            self.report.setPlainText(
+                "Tokenizer validation failed before the job was started.\n"
+                f"Directory: {tokenizer_root}\n"
+                f"Tokenizer file: {tokenizer_path} (exists: {tokenizer_path.is_file()})\n"
+                f"Manifest file: {manifest_path} (exists: {manifest_path.is_file()})\n"
+                f"Reason: {exc}"
+            )
+            return
+
         output_root = self._settings.load_paths().outputs / "token_streams"
         output_root.mkdir(parents=True, exist_ok=True)
         stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-        output_path = output_root / f"{Path(source).stem}-tokens-{stamp}.bin"
-        self.report.setPlainText("Token stream preparation queued in the background.")
+        output_path = output_root / f"{source.stem}-tokens-{stamp}.bin"
+        self.report.setPlainText(
+            "Tokenizer verified. Token stream preparation queued.\n"
+            f"Dataset split: {source}\n"
+            f"Tokenizer directory: {tokenizer_root}\n"
+            f"Vocabulary: {manifest['actual_vocab_size']:,}\n"
+            f"Output: {output_path}"
+        )
         self._stream_job_id = self._jobs.submit(
-            f"Prepare token stream: {Path(source).name}",
+            f"Prepare token stream: {source.name}",
             lambda cancel, report: prepare_token_stream(
-                source, tokenizer_dir, output_path, cancel, report
+                source, tokenizer_root, output_path, cancel, report
             ),
         )
 
