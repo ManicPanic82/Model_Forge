@@ -490,8 +490,15 @@ class TrainingPage(QWidget):
                 continue
             if self._workspace.has(state_name):
                 value = getattr(self._workspace, state_name)
-                field.setText(value)
+                if current != value:
+                    field.setText(value)
                 self._workspace_autofill[field_name] = value
+            else:
+                # Clear only values that this workspace previously supplied.
+                # A manually selected path is deliberately left untouched.
+                if current == previous_auto:
+                    field.clear()
+                self._workspace_autofill[field_name] = placeholder
 
     @staticmethod
     def _browse_row(field, kind: str) -> QWidget:

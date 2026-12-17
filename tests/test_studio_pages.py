@@ -3,6 +3,8 @@ from PySide6.QtCore import QThreadPool
 from model_forge.app.architecture_page import ArchitecturePage
 from model_forge.app.dataset_page import DatasetPage
 from model_forge.app.tokenizer_page import TokenizerPage
+from model_forge.app.training_page import TrainingPage
+from model_forge.app.workspace_state import WorkspaceState
 from model_forge.core.jobs import JobManager
 
 
@@ -281,3 +283,48 @@ def test_architecture_page_clears_stale_tokenizer_binding(qtbot, tmp_path, monke
 
     assert page.current_config().tokenizer_sha256 is None
     assert page.vocab.value() == 8192
+
+
+def test_training_page_tracks_workspace_artifacts_and_clears_stale_autofill(qtbot, tmp_path):
+    from PySide6.QtCore import QSettings
+
+    settings = QSettings(str(tmp_path / "workspace.ini"), QSettings.Format.IniFormat)
+    workspace = WorkspaceState(settings)
+    page = TrainingPage(JobManager(QThreadPool()), workspace)
+    qtbot.addWidget(page)
+
+    config = tmp_path / "config.json"
+    train_stream = tmp_path / "train.bin"
+    validation_stream = tmp_path / "validation.bin"
+    for path in (config, train_stream, validation_stream):
+        path.touch()
+
+    workspace.set_config(config)
+    workspace.set_token_stream("train.jsonl", {"token_stream": str(train_stream)})
+    workspace.set_token_stream("validation.jsonl", {"token_stream": str(validation_stream)})
+
+    assert page.config_path.text() == str(config.resolve())
+    assert page.token_path.text() == str(train_stream.resolve())
+    assert page.validation_path.text() == str(validation_stream.resolve())
+
+    workspace.set_dataset_import(tmp_path / "replacement-records.jsonl")
+
+    assert page.config_path.text() == ""
+    assert page.token_path.text() == ""
+    assert page.validation_path.text() == ""
+
+
+def test_training_page_preserves_manual_input_when_workspace_changes(qtbot, tmp_path):
+    from PySide6.QtCore import QSettings
+
+    settings = QSettings(str(tmp_path / "workspace-manual.ini"), QSettings.Format.IniFormat)
+    workspace = WorkspaceState(settings)
+    page = TrainingPage(JobManager(QThreadPool()), workspace)
+    qtbot.addWidget(page)
+
+    manual_config = tmp_path / "manual-config.json"
+    manual_config.touch()
+    page.config_path.setText(str(manual_config))
+    workspace.set_dataset_import(tmp_path / "new-records.jsonl")
+
+    assert page.config_path.text() == str(manual_config)
