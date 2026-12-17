@@ -22,6 +22,8 @@ The project is designed around three principles:
 - Maintain a local model registry with lineage and reproducibility metadata.
 - Export Hugging Face-style model directories and, for supported architectures, GGUF/Ollama packages.
 
+Fine-Tuning Studio is in its first implementation stage. The current execution path is text-only supervised fine-tuning with LoRA or gated QLoRA; full fine-tuning is not implemented. Backend detection and mocked execution tests are not a substitute for a real Windows GPU smoke test. The tool broker is currently a tested core service, not yet connected to a model conversation loop or bundled with operating-system tools.
+
 ## What it will not pretend to do
 
 Model Forge will not claim that a tiny randomly initialised model is equivalent to a pretrained assistant. Scratch training is an educational and research capability first. Useful assistants on modest hardware will generally come from carefully selected pretrained bases, then targeted adaptation and evaluation.

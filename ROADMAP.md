@@ -99,25 +99,34 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 6: Fine-tuning Studio
 
-- Integrate Transformers, PEFT and TRL through isolated backend adapters.
-- Support supervised fine-tuning and LoRA.
-- Add QLoRA when the selected quantisation backend is compatible with the installed Windows environment.
-- Add full fine-tuning only when resource estimates show it is viable.
-- Integrate Unsloth as an optional first-class backend, not a mandatory dependency.
-- Provide familiar dataset, training, adapter and output controls.
-- Keep base model and adapter lineage separate.
+**Progress:** The Fine-Tuning Studio UI and isolated TRL/PEFT execution path are implemented. The first backend supports text-only conversational SFT with LoRA, a gated bitsandbytes QLoRA path, and an optional Unsloth adapter. Runs pin Hub revisions, fingerprint local base weights, hash train/validation data, record environment and hardware metadata, save adapters separately from the base model, support cancellation, and include a conservative VRAM planning estimate. Tests exercise the execution path with mocked backend modules. A real supported-Windows-GPU smoke run has not yet been completed.
 
-**Acceptance:** a small supported base can complete a short SFT run; adapter is saved and reloadable; backend and versions are recorded; unsupported hardware is rejected or clearly marked experimental before launch.
+- [x] Integrate Transformers, PEFT and TRL through an isolated backend adapter.
+- [x] Support text-only supervised fine-tuning and LoRA.
+- [x] Implement a capability-gated QLoRA path; Windows bitsandbytes compatibility still requires a real end-to-end smoke test.
+- [ ] Add full fine-tuning only when resource estimates and tested hardware support show it is viable.
+- [x] Integrate Unsloth as an optional backend adapter; real runtime compatibility remains to be demonstrated.
+- [x] Provide dataset, base-model, GPU, training, adapter and output controls.
+- [x] Keep base model and adapter lineage separate, with hashes and run manifests.
+- [ ] Add a verified model-load/adapter-reload integration test on a supported GPU.
+- [ ] Validate target-module compatibility across the initial supported model families.
+
+**Acceptance remains open:** a small supported base must complete a real short SFT run on a supported Windows GPU; the saved adapter must reload and produce a valid inference result; backend and versions must be recorded; unsupported hardware must be rejected before launch.
 
 ## Phase 7: Instruction and tool-use training
 
-- Define a canonical conversational dataset format.
-- Support assistant tool-call messages, tool responses and tool schemas.
-- Add examples for tool selection, argument construction, multi-step workflows and tool-error recovery.
-- Build a separate safe tool runtime broker.
-- Add tool-use evaluation sets and regression tests.
+**Progress:** A standalone tool runtime foundation is now implemented: a registered-tool allowlist, bounded JSON Schema subset validation, a parser for normalized function-call envelopes, per-tool permissions, optional approval gates, cooperative cancellation, timeouts, output limits, secret redaction and JSONL audit records. It is deliberately not connected to a model conversation loop yet. There are no bundled shell, filesystem or network tools. Training serialization, runtime integration and evaluation remain open.
 
-**Acceptance:** model can be trained and evaluated on a controlled tool-use task; model output alone never directly executes a tool; broker validates schemas and permissions.
+- [x] Define the canonical conversational dataset format for ordinary messages.
+- [x] Implement a bounded parser for normalized function-call envelopes.
+- [x] Build a separate safe tool runtime broker with schema validation, permissions, approval, cancellation and audit.
+- [ ] Preserve assistant tool-call messages, call IDs, tool responses and schemas through the training serializer.
+- [ ] Add examples for tool selection, argument construction, multi-step workflows and tool-error recovery.
+- [ ] Connect the broker to an inference conversation loop without allowing model text to bypass it.
+- [ ] Add a small, safe initial set of read-only tool adapters.
+- [ ] Add tool-use evaluation sets and regression tests.
+
+**Acceptance remains open:** a model must be trained and evaluated on a controlled tool-use task; model output alone must never directly execute a tool; the broker must validate schemas and permissions before any adapter runs.
 
 ## Phase 8: Evaluation Laboratory
 

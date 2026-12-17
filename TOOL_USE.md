@@ -66,3 +66,17 @@ Measure:
 - policy violation rate.
 
 Use a fixed held-out suite and manually inspect failures. BFCL is a useful external reference for function-calling evaluation, but local task-specific evaluation remains essential.
+
+
+## Implemented runtime foundation
+
+The current core package is `model_forge.tools`. It provides:
+- a registry of explicitly registered Python handlers and model-facing function definitions;
+- a parser for normalized OpenAI-compatible function-call envelopes;
+- bounded validation for object, array, string, numeric, boolean and null JSON Schema types;
+- exact permission checks and optional approval callbacks;
+- per-call deadlines, cooperative cancellation and bounded result sizes;
+- redaction of common secret-bearing keys and token patterns;
+- JSONL audit records for decisions and execution outcomes.
+
+This is intentionally a foundation, not a complete agent runtime. No model output is executed directly, no default shell or filesystem tools are registered, and the broker is not yet wired into a generation loop. Tool adapters must be added individually with least-privilege permissions and tests. The schema validator implements a documented safe subset rather than claiming complete JSON Schema compliance.
