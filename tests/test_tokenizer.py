@@ -65,3 +65,12 @@ def test_train_tokenizer_and_prepare_disk_backed_token_stream(tmp_path):
         (trained["output_dir"] / "manifest.json").read_text(encoding="utf-8")
     )["tokenizer_sha256"]
     assert metadata["vocab_size"] == trained["vocab_size"]
+
+
+def test_tokenizer_rejects_unknown_message_roles(tmp_path):
+    source = tmp_path / "train.jsonl"
+    source.write_text(json.dumps({
+        "messages": [{"role": "root", "content": "not a supported role"}]
+    }) + "\n", encoding="utf-8")
+    with pytest.raises(DatasetImportError, match="unsupported message role"):
+        list(iter_training_text(source))
