@@ -200,3 +200,55 @@ def test_architecture_save_advances_to_tokenizer_studio(qtbot, tmp_path, monkeyp
 
     assert target.is_file()
     assert navigations == ["Tokenizer Studio"]
+
+
+
+def test_tokenizer_page_clears_automatically_selected_stale_dataset(qtbot, tmp_path):
+    from PySide6.QtCore import QSettings
+    from model_forge.app.workspace_state import WorkspaceState
+
+    settings = QSettings(str(tmp_path / "workspace.ini"), QSettings.Format.IniFormat)
+    workspace = WorkspaceState(settings)
+    old_split = tmp_path / "old-train.jsonl"
+    old_split.write_text('{"text": "old"}\\n', encoding="utf-8")
+    workspace.set_prepared_dataset({
+        "manifest_path": tmp_path / "old-manifest.json",
+        "split_paths": {"train": old_split},
+    })
+    page = TokenizerPage(JobManager(QThreadPool()), workspace=workspace)
+    qtbot.addWidget(page)
+    assert page.source.text() == str(old_split.resolve())
+
+    workspace.set_dataset_import(tmp_path / "new-records.jsonl")
+
+    assert page.source.text() == "No training split selected"
+    assert page._auto_source_path == ""
+
+
+def test_architecture_page_clears_stale_tokenizer_binding(qtbot, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    from PySide6.QtCore import QSettings
+    from model_forge.app.workspace_state import WorkspaceState
+    import model_forge.app.architecture_page as architecture_module
+
+    settings = QSettings(str(tmp_path / "workspace.ini"), QSettings.Format.IniFormat)
+    workspace = WorkspaceState(settings)
+    tokenizer = tmp_path / "tokenizer.json"
+    manifest = tmp_path / "manifest.json"
+    tokenizer.touch()
+    manifest.touch()
+    page = ArchitecturePage(workspace)
+    qtbot.addWidget(page)
+    monkeypatch.setattr(
+        architecture_module, "config_for_tokenizer",
+        lambda config, path: SimpleNamespace(tokenizer_sha256="abc123", vocab_size=16384),
+    )
+    page._sync_latest_tokenizer = page._sync_latest_tokenizer
+    workspace.set_tokenizer(tokenizer, manifest)
+    assert page.current_config().tokenizer_sha256 == "abc123"
+    assert page.vocab.value() == 16384
+
+    workspace.set_dataset_import(tmp_path / "new-records.jsonl")
+
+    assert page.current_config().tokenizer_sha256 is None
+    assert page.vocab.value() == 8192
