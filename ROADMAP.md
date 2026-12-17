@@ -156,7 +156,8 @@ This roadmap is the project delivery contract. A phase is complete only when its
 - [x] Add a Registry UI for background artifact registration, lineage inspection and completed evaluation history.
 - [x] Package a native training checkpoint with matching config and tokenizer plus SHA-256 manifest; omit absolute local paths from portable metadata and support cancellable copies/hashing.
 - [ ] Record source dataset hashes, source model revision, training configuration, software versions and hardware as first-class lineage fields for every artifact.
-- [x] Load native Forge bundles for CPU/CUDA text generation with strict architecture checks, full bundle SHA-256 verification and weights-only checkpoint loading.\n- [ ] Add a dedicated inference UI with prompt history, generation controls and cancellation.
+- [x] Load native Forge bundles for CPU/CUDA text generation with strict architecture checks, full bundle SHA-256 verification and weights-only checkpoint loading.
+- [ ] Add a dedicated inference UI with prompt history, generation controls and cancellation.
 - [ ] Export verified supported architectures as Hugging Face-style model directories.\n- [ ] Convert supported architectures to GGUF using llama.cpp tooling.
 - [ ] Quantise selected GGUF variants.
 - [ ] Generate Ollama Modelfiles and import instructions.
