@@ -11,15 +11,17 @@ from PySide6.QtWidgets import (
 
 from model_forge.core.jobs import JobManager
 from model_forge.core.settings import SettingsStore
+from model_forge.app.workspace_state import WorkspaceState
 from model_forge.models.tokenizer import train_bpe_tokenizer
 from model_forge.models.token_stream import load_tokenizer_manifest, prepare_token_stream
 
 
 class TokenizerPage(QWidget):
-    def __init__(self, jobs: JobManager, settings: SettingsStore | None = None) -> None:
+    def __init__(self, jobs: JobManager, settings: SettingsStore | None = None, workspace: WorkspaceState | None = None) -> None:
         super().__init__()
         self._jobs = jobs
         self._settings = settings or SettingsStore()
+        self._workspace = workspace
         self._tokenizer_job_id: str | None = None
         self._stream_job_id: str | None = None
         layout = QVBoxLayout(self)
@@ -33,7 +35,8 @@ class TokenizerPage(QWidget):
         )
         intro.setWordWrap(True)
         form = QFormLayout()
-        self.source = QLabel("No training split selected")
+        initial_split = workspace.train_split_path if workspace and workspace.train_split_path and Path(workspace.train_split_path).is_file() else ""
+        self.source = QLabel(initial_split or "No training split selected")
         browse = QPushButton("Choose JSONL split")
         browse.clicked.connect(self.browse)
         source_row = QHBoxLayout()
@@ -102,15 +105,19 @@ class TokenizerPage(QWidget):
 
         # Select the tokenizer file itself, rather than relying on a folder
         # picker whose returned directory can be ambiguous.
-        tokenizer_file, _ = QFileDialog.getOpenFileName(
-            self,
-            "Select the trained tokenizer.json",
-            str(self._settings.load_paths().outputs / "tokenizers"),
-            "Model Forge tokenizer (tokenizer.json)",
-        )
-        if not tokenizer_file:
-            return
-        tokenizer_path = Path(tokenizer_file).expanduser().resolve()
+        latest = Path(self._workspace.tokenizer_path) if self._workspace and self._workspace.tokenizer_path else None
+        if latest is not None and latest.is_file():
+            tokenizer_path = latest.resolve()
+        else:
+            tokenizer_file, _ = QFileDialog.getOpenFileName(
+                self,
+                "Select the trained tokenizer.json",
+                str(self._settings.load_paths().outputs / "tokenizers"),
+                "Model Forge tokenizer (tokenizer.json)",
+            )
+            if not tokenizer_file:
+                return
+            tokenizer_path = Path(tokenizer_file).expanduser().resolve()
         if tokenizer_path.name.lower() != "tokenizer.json":
             self.report.setPlainText(
                 "Tokenizer selection rejected. Select the tokenizer.json file itself.\n"
@@ -153,12 +160,16 @@ class TokenizerPage(QWidget):
         if not isinstance(result, dict):
             return
         if job_id == self._tokenizer_job_id and "tokenizer_path" in result:
+            if self._workspace:
+                self._workspace.set_tokenizer(result["tokenizer_path"], result["manifest_path"])
             self.report.setPlainText(
                 f"Tokenizer training complete\nVocabulary: {result['vocab_size']:,}\n"
                 f"Tokenizer: {result['tokenizer_path']}\nManifest: {result['manifest_path']}"
             )
             self._tokenizer_job_id = None
         elif job_id == self._stream_job_id and "token_stream" in result:
+            if self._workspace and self.source.text() != "No training split selected":
+                self._workspace.set_token_stream(self.source.text(), result)
             self.report.setPlainText(
                 f"Token stream ready\nTokens: {result['token_count']:,}\n"
                 f"Vocabulary: {result['vocab_size']:,}\n"
