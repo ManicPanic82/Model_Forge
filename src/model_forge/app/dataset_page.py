@@ -8,6 +8,7 @@ from pathlib import Path
 from PySide6.QtWidgets import (
     QCheckBox, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
     QPushButton, QPlainTextEdit, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
+    QTableWidget, QTableWidgetItem, QHeaderView,
 )
 
 from model_forge.core.jobs import JobManager
@@ -113,6 +114,14 @@ class DatasetPage(QWidget):
         self.preview.setReadOnly(True)
         self.preview.setPlaceholderText("Dataset preview and import results appear here.")
         self.preview.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.schema_table = QTableWidget(0, 2)
+        self.schema_table.setHorizontalHeaderLabels(["Field", "Detected type"])
+        self.schema_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.schema_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.sample_table = QTableWidget(0, 0)
+        self.sample_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        self.sample_table.setAlternatingRowColors(True)
+        self.schema_table.setMaximumHeight(170)
         layout.addWidget(heading)
         layout.addWidget(intro)
         layout.addLayout(local_form)
@@ -123,7 +132,12 @@ class DatasetPage(QWidget):
         layout.addWidget(QLabel("Hugging Face Hub"))
         layout.addLayout(hub_form)
         layout.addWidget(hub_import)
-        layout.addWidget(self.preview, 1)
+        layout.addWidget(QLabel("Inspection summary"))
+        layout.addWidget(self.preview)
+        layout.addWidget(QLabel("Detected schema"))
+        layout.addWidget(self.schema_table)
+        layout.addWidget(QLabel("Sample records"))
+        layout.addWidget(self.sample_table, 1)
         scroll_area.setWidget(content)
         outer_layout.addWidget(scroll_area)
         self._jobs.job_succeeded.connect(self._on_success)
@@ -154,11 +168,25 @@ class DatasetPage(QWidget):
             return
         try:
             result = inspect_dataset(source)
-            self.preview.setPlainText(json.dumps({
-                "source": str(result.source), "format": result.format,
-                "sample_rows": result.rows_sampled, "total_rows": result.total_rows,
-                "columns": result.columns, "samples": result.samples,
-            }, indent=2, ensure_ascii=False, default=str))
+            self.preview.setPlainText(
+                f"Source: {result.source}\nFormat: {result.format.upper()}\n"
+                f"Rows sampled: {result.rows_sampled}\n"
+                f"Total rows: {result.total_rows if result.total_rows is not None else 'Not counted'}"
+            )
+            self.schema_table.setRowCount(len(result.columns))
+            for row, column in enumerate(result.columns):
+                values = [sample.get(column) for sample in result.samples if sample.get(column) is not None]
+                detected = type(values[0]).__name__ if values else "unknown"
+                self.schema_table.setItem(row, 0, QTableWidgetItem(str(column)))
+                self.schema_table.setItem(row, 1, QTableWidgetItem(detected))
+            self.sample_table.setColumnCount(len(result.columns))
+            self.sample_table.setHorizontalHeaderLabels(list(result.columns))
+            self.sample_table.setRowCount(len(result.samples))
+            for row, sample in enumerate(result.samples):
+                for column_index, column in enumerate(result.columns):
+                    value = sample.get(column)
+                    display = json.dumps(value, ensure_ascii=False, default=str) if isinstance(value, (dict, list)) else str(value if value is not None else "")
+                    self.sample_table.setItem(row, column_index, QTableWidgetItem(display))
         except (DatasetImportError, OSError, ValueError) as exc:
             QMessageBox.warning(self, "Dataset inspection failed", str(exc))
 
