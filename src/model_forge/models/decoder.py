@@ -48,19 +48,25 @@ def _rotate_half(value: Tensor) -> Tensor:
     return torch.cat((-second, first), dim=-1)
 
 
-def _apply_rope(query: Tensor, key: Tensor, theta: float) -> tuple[Tensor, Tensor]:
-    """Apply rotary position embeddings; tensors are [batch, heads, time, dim]."""
-    time_steps = query.shape[-2]
-    head_dim = query.shape[-1]
-    device = query.device
+def _build_rope_cache(
+    time_steps: int, head_dim: int, theta: float, device: torch.device, dtype: torch.dtype
+) -> tuple[Tensor, Tensor]:
+    """Build rotary tables once per model forward, shared by every decoder block."""
     inv_freq = 1.0 / (
         theta ** (torch.arange(0, head_dim, 2, device=device, dtype=torch.float32) / head_dim)
     )
     positions = torch.arange(time_steps, device=device, dtype=torch.float32)
     angles = torch.outer(positions, inv_freq)
     embedding = torch.cat((angles, angles), dim=-1)
-    cos = embedding.cos().to(query.dtype)[None, None, :, :]
-    sin = embedding.sin().to(query.dtype)[None, None, :, :]
+    cos = embedding.cos().to(dtype)[None, None, :, :]
+    sin = embedding.sin().to(dtype)[None, None, :, :]
+    return cos, sin
+
+
+def _apply_rope(
+    query: Tensor, key: Tensor, cos: Tensor, sin: Tensor
+) -> tuple[Tensor, Tensor]:
+    """Apply precomputed rotary tables to [batch, heads, time, dim] tensors."""
     return (
         query * cos + _rotate_half(query) * sin,
         key * cos + _rotate_half(key) * sin,
@@ -79,7 +85,7 @@ class GroupedQueryAttention(nn.Module):
         self.v_proj = nn.Linear(config.hidden_size, self.num_kv_heads * self.head_dim, bias=False)
         self.o_proj = nn.Linear(config.hidden_size, config.hidden_size, bias=False)
 
-    def forward(self, hidden: Tensor) -> Tensor:
+    def forward(self, hidden: Tensor, rope_cos: Tensor, rope_sin: Tensor) -> Tensor:
         batch, sequence, _ = hidden.shape
         query = self.q_proj(hidden).view(
             batch, sequence, self.num_heads, self.head_dim
@@ -90,7 +96,7 @@ class GroupedQueryAttention(nn.Module):
         value = self.v_proj(hidden).view(
             batch, sequence, self.num_kv_heads, self.head_dim
         ).transpose(1, 2)
-        query, key = _apply_rope(query, key, self.rope_theta)
+        query, key = _apply_rope(query, key, rope_cos, rope_sin)
 
         # Expand KV heads for broad PyTorch-version compatibility. This is
         # mathematically equivalent to native GQA, though not as memory efficient.
@@ -127,8 +133,8 @@ class DecoderBlock(nn.Module):
         self.post_attention_layernorm = RMSNorm(config.hidden_size, config.rms_norm_eps)
         self.mlp = SwiGLU(config)
 
-    def forward(self, hidden: Tensor) -> Tensor:
-        hidden = hidden + self.self_attn(self.input_layernorm(hidden))
+    def forward(self, hidden: Tensor, rope_cos: Tensor, rope_sin: Tensor) -> Tensor:
+        hidden = hidden + self.self_attn(self.input_layernorm(hidden), rope_cos, rope_sin)
         return hidden + self.mlp(self.post_attention_layernorm(hidden))
 
 
@@ -201,11 +207,15 @@ class ForgeDecoderForCausalLM(nn.Module):
             raise ValueError("At least two tokens are required to calculate next-token loss.")
 
         hidden = self.embed_tokens(input_ids)
+        rope_cos, rope_sin = _build_rope_cache(
+            input_ids.shape[1], self.config.head_dim, self.config.rope_theta,
+            hidden.device, hidden.dtype,
+        )
         for layer in self.layers:
             if self.training and self.gradient_checkpointing and torch.is_grad_enabled():
-                hidden = checkpoint(layer, hidden, use_reentrant=False)
+                hidden = checkpoint(layer, hidden, rope_cos, rope_sin, use_reentrant=False)
             else:
-                hidden = layer(hidden)
+                hidden = layer(hidden, rope_cos, rope_sin)
         hidden = self.norm(hidden)
         logits = F.linear(
             hidden,
