@@ -7,7 +7,7 @@ import subprocess
 from PySide6.QtWidgets import (
     QFileDialog, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel,
     QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget, QLineEdit, QCheckBox,
-    QProgressBar,
+    QProgressBar, QToolButton,
 )
 
 from model_forge.core.jobs import JobManager
@@ -298,6 +298,15 @@ class TrainingPage(QWidget):
         actions.addWidget(self.start_button)
         actions.addWidget(self.cancel_button)
 
+        self.details_toggle = QToolButton()
+        self.details_toggle.setText("Show diagnostic details")
+        self.details_toggle.setCheckable(True)
+        self.details_toggle.setChecked(False)
+        self.failure_details = QPlainTextEdit()
+        self.failure_details.setReadOnly(True)
+        self.failure_details.setMaximumHeight(150)
+        self.failure_details.hide()
+        self.details_toggle.toggled.connect(self.failure_details.setVisible)
         self.report = QPlainTextEdit()
         self.report.setReadOnly(True)
         self.report.setPlaceholderText("Training events, loss and checkpoint details will appear here.")
@@ -307,6 +316,8 @@ class TrainingPage(QWidget):
         layout.addWidget(self.preflight_summary)
         layout.addWidget(self.progress)
         layout.addLayout(actions)
+        layout.addWidget(self.details_toggle)
+        layout.addWidget(self.failure_details)
         layout.addWidget(self.report, 1)
 
         self._jobs.job_progress.connect(self._on_progress)
@@ -572,7 +583,10 @@ class TrainingPage(QWidget):
         if job_id == self._job_id:
             message = details.strip().splitlines()[-1] if details.strip() else "Unknown error"
             self.report.appendPlainText(f"\nTraining failed: {message}")
-            self.report.appendPlainText("Full diagnostic details are available in the background job record.")
+            self.failure_details.setPlainText(details)
+            self.details_toggle.setChecked(False)
+            self.details_toggle.show()
+            self.report.appendPlainText("Expand diagnostic details below for the full traceback.")
             self._finish_ui()
 
     def _on_cancelled(self, job_id: str) -> None:
