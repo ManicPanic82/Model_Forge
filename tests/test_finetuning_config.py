@@ -107,7 +107,7 @@ def test_dataset_manifest_prevents_using_test_split_for_sft(tmp_path):
 
 
 
-def test_finetuning_config_rejects_current_directory_as_output(tmp_path, monkeypatch):
+def test_finetuning_config_rejects_current_directory_as_output(tmp_path):
     config = _make_config(tmp_path, output_dir=Path("."))
     assert any(
         "dedicated fine-tuning output directory" in error
