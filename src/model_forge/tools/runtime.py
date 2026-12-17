@@ -91,6 +91,14 @@ class ToolConversationRuntime:
                     "invalid_model_response", conversation, executed, rounds,
                     "Generation adapter must return one assistant message object.",
                 )
+            if cancel_event is not None and cancel_event.is_set():
+                return ConversationResult("cancelled", conversation, executed, rounds)
+            content = assistant.get("content")
+            if content is not None and not isinstance(content, str):
+                return ConversationResult(
+                    "invalid_model_response", conversation, executed, rounds,
+                    "Assistant content must be text or null.",
+                )
             calls_payload = assistant.get("tool_calls")
             if not calls_payload:
                 content = assistant.get("content")
