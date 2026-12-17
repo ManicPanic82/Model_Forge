@@ -36,8 +36,8 @@ class TokenizerPage(QWidget):
         heading = QLabel("Tokenizer Studio")
         heading.setStyleSheet("font-size: 22px; font-weight: 600;")
         intro = QLabel(
-            "Train a byte-level BPE tokenizer from a prepared training split. "
-            "The resulting vocabulary size must be used by the model configuration."
+            "Train the tokenizer from the training split only. Then prepare packed token "
+            "streams for the training and validation splits using that same tokenizer."
         )
         intro.setWordWrap(True)
         form = QFormLayout()
@@ -57,7 +57,7 @@ class TokenizerPage(QWidget):
         source_row.addWidget(browse)
         source_widget = QWidget()
         source_widget.setLayout(source_row)
-        form.addRow("Dataset split", source_widget)
+        form.addRow("Token-stream source", source_widget)
         self.vocab = QSpinBox()
         self.vocab.setRange(512, 262144)
         self.vocab.setSingleStep(512)
@@ -136,6 +136,14 @@ class TokenizerPage(QWidget):
         if self.source.text() == "No training split selected" or not source.is_file():
             QMessageBox.information(self, "Choose training data", "Select an existing prepared JSONL split.")
             return
+        if self._workspace and self._workspace.has("validation_split_path"):
+            if source == Path(self._workspace.validation_split_path).resolve():
+                QMessageBox.information(
+                    self, "Training split required",
+                    "The tokenizer must be trained from the training split, not validation data. "
+                    "Choose Use training split, then prepare the validation token stream afterwards.",
+                )
+                return
         output_root = self._settings.load_paths().outputs / "tokenizers"
         vocab_size = self.vocab.value()
         min_frequency = self.frequency.value()
