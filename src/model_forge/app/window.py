@@ -135,7 +135,10 @@ class MainWindow(QMainWindow):
             self.next_button.setText("Next step: Configure architecture")
         elif not self.workspace.has("train_token_stream_path"):
             self._next_tab = 4
-            self.next_button.setText("Next step: Prepare token streams")
+            self.next_button.setText("Next step: Prepare training token stream")
+        elif self.workspace.has("validation_split_path") and not self.workspace.has("validation_token_stream_path"):
+            self._next_tab = 4
+            self.next_button.setText("Next step: Prepare validation token stream")
         elif not self.workspace.has("last_run_path"):
             self._next_tab = 6
             self.next_button.setText("Next step: Train your model")
@@ -143,9 +146,11 @@ class MainWindow(QMainWindow):
             self._next_tab = 9
             self.next_button.setText("Next step: Evaluate your model (planned)")
         validation = self.workspace.has("validation_token_stream_path")
+        validation_split = self.workspace.has("validation_split_path")
         self.validation_note.setText(
             "✔ Validation token stream ready." if validation
-            else "○ Validation token stream: optional, but recommended."
+            else ("○ Validation split detected. Prepare its token stream before training."
+                  if validation_split else "○ No validation split available. Training can proceed without validation.")
         )
 
     def open_next_step(self) -> None:
