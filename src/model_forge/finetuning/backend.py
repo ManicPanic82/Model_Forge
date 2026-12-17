@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import gc
 import importlib
+import json
 import math
 from pathlib import Path
 from typing import Any, Callable
@@ -41,32 +42,118 @@ def _json_safe(value: Any) -> Any:
 
 
 def validate_conversation_dataset(dataset: Any, label: str) -> Any:
-    """Require text-only canonical conversations before handing data to TRL."""
+    """Validate text conversations and preserve TRL-compatible tool-call records."""
     if len(dataset) < 1:
         raise ValueError(f"{label} dataset is empty.")
     columns = set(dataset.column_names)
     if "messages" not in columns:
         raise ValueError(f"{label} dataset must use Model Forge canonical 'messages' records.")
-    for index in range(min(len(dataset), 32)):
-        messages = dataset[index].get("messages")
+    keep_columns = {"messages"}
+    if "tools" in columns:
+        keep_columns.add("tools")
+
+    for index, row in enumerate(dataset):
+        messages = row.get("messages")
         if not isinstance(messages, list) or not messages:
             raise ValueError(f"{label} record {index} has no valid messages list.")
+        raw_tools = row.get("tools")
+        available_tools: dict[str, dict[str, Any]] = {}
+        if isinstance(raw_tools, str):
+            try:
+                raw_tools = json.loads(raw_tools)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{label} record {index} has invalid tools JSON: {exc}") from exc
+        if raw_tools is not None:
+            if not isinstance(raw_tools, list) or not raw_tools:
+                raise ValueError(f"{label} record {index} tools must be a non-empty list.")
+            for definition in raw_tools:
+                if not isinstance(definition, dict):
+                    raise ValueError(f"{label} record {index} has a malformed tool definition.")
+                function = definition.get("function", definition)
+                if not isinstance(function, dict):
+                    raise ValueError(f"{label} record {index} has a malformed tool function.")
+                name = function.get("name")
+                parameters = function.get("parameters")
+                if not isinstance(name, str) or not name.strip() or not isinstance(parameters, dict):
+                    raise ValueError(
+                        f"{label} record {index} tool definitions require a name and object parameters schema."
+                    )
+                if name in available_tools:
+                    raise ValueError(f"{label} record {index} has duplicate tool name {name!r}.")
+                available_tools[name] = function
+
         has_assistant = False
+        pending_calls: dict[str, str] = {}
+        seen_call_ids: set[str] = set()
         for message in messages:
             if not isinstance(message, dict):
                 raise ValueError(f"{label} record {index} contains a malformed message.")
             role = message.get("role")
-            if role == "tool" or message.get("tool_calls"):
-                raise ValueError("Tool-call training is reserved for the Phase 7 tool-use workflow.")
-            if not isinstance(message.get("content"), str):
+            if role not in {"system", "developer", "user", "assistant", "tool"}:
+                raise ValueError(f"{label} record {index} contains unsupported role {role!r}.")
+            content = message.get("content")
+            calls = message.get("tool_calls", [])
+            if role == "assistant":
+                has_assistant = True
+                if calls:
+                    if not isinstance(calls, list):
+                        raise ValueError(f"{label} record {index} assistant tool_calls must be a list.")
+                    if not available_tools:
+                        raise ValueError(
+                            f"{label} record {index} contains tool calls but no tools schema column."
+                        )
+                    from model_forge.tools.calls import ToolCallParseError, parse_tool_call
+                    for raw_call in calls:
+                        try:
+                            call = parse_tool_call(raw_call)
+                        except ToolCallParseError as exc:
+                            raise ValueError(
+                                f"{label} record {index} has an invalid tool call: {exc}"
+                            ) from exc
+                        if call.id in seen_call_ids:
+                            raise ValueError(
+                                f"{label} record {index} repeats tool call ID {call.id!r}."
+                            )
+                        if call.name not in available_tools:
+                            raise ValueError(
+                                f"{label} record {index} calls unavailable tool {call.name!r}."
+                            )
+                        seen_call_ids.add(call.id)
+                        pending_calls[call.id] = call.name
+                    if content is not None and not isinstance(content, str):
+                        raise ValueError(
+                            f"{label} record {index} assistant tool-call content must be text or null."
+                        )
+                elif not isinstance(content, str):
+                    raise ValueError(
+                        f"{label} record {index} assistant message content must be text."
+                    )
+            elif role == "tool":
+                call_id = message.get("tool_call_id")
+                if not isinstance(call_id, str) or call_id not in pending_calls:
+                    raise ValueError(
+                        f"{label} record {index} contains a tool response without a matching call."
+                    )
+                name = message.get("name")
+                if name is not None and name != pending_calls[call_id]:
+                    raise ValueError(
+                        f"{label} record {index} tool response name does not match its call."
+                    )
+                if not isinstance(content, str):
+                    raise ValueError(f"{label} record {index} tool response content must be text.")
+                del pending_calls[call_id]
+            elif not isinstance(content, str):
                 raise ValueError(
-                    f"{label} record {index} contains non-text content; "
-                    "this SFT backend currently supports text-only conversations."
+                    f"{label} record {index} {role} message content must be text."
                 )
-            has_assistant = has_assistant or role == "assistant"
         if not has_assistant:
             raise ValueError(f"{label} record {index} has no assistant response.")
-    removable = [column for column in dataset.column_names if column != "messages"]
+        if pending_calls:
+            raise ValueError(
+                f"{label} record {index} has tool calls without matching tool responses."
+            )
+
+    removable = [column for column in dataset.column_names if column not in keep_columns]
     return dataset.remove_columns(removable) if removable else dataset
 
 

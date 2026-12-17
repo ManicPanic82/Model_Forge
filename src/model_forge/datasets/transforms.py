@@ -44,9 +44,26 @@ def normalise_record(record: dict[str, Any]) -> dict[str, Any]:
         messages = [{"role": "assistant", "content": str(record["text"])}]
     else:
         raise ValueError("unrecognised record: expected messages, prompt/response, instruction/output or text")
-    known = {"messages", "conversation", "chat", "prompt", "response", "instruction", "input", "output", "text"}
+    raw_tools = record.get("tools")
+    tools = None
+    if raw_tools is not None:
+        if isinstance(raw_tools, str):
+            try:
+                raw_tools = json.loads(raw_tools)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"tools must contain valid JSON: {exc}") from exc
+        if not isinstance(raw_tools, list) or any(not isinstance(item, dict) for item in raw_tools):
+            raise ValueError("tools must be a list of JSON tool definitions")
+        tools = raw_tools
+
+    known = {
+        "messages", "conversation", "chat", "prompt", "response",
+        "instruction", "input", "output", "text", "tools",
+    }
     metadata = {key: value for key, value in record.items() if key not in known}
     result = {"messages": messages}
+    if tools is not None:
+        result["tools"] = tools
     if metadata:
         result["metadata"] = metadata
     return result
@@ -164,7 +181,10 @@ def prepare_dataset(
                             continue
                         normalised = normalise_record(raw)
                         canonical = _canonical_line(normalised)
-                        fingerprint_payload = _canonical_line({"messages": normalised["messages"]})
+                        fingerprint_record = {"messages": normalised["messages"]}
+                        if "tools" in normalised:
+                            fingerprint_record["tools"] = normalised["tools"]
+                        fingerprint_payload = _canonical_line(fingerprint_record)
                         fingerprint = hashlib.sha256(fingerprint_payload.encode("utf-8")).hexdigest()
                         if deduplicate:
                             if fingerprint in seen:

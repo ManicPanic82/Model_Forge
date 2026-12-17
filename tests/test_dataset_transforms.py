@@ -94,3 +94,48 @@ def test_find_prepared_dataset_reuses_only_exact_source_and_settings(tmp_path):
 
     source.write_text(source.read_text(encoding="utf-8") + json.dumps({"text": "new record"}) + "\n", encoding="utf-8")
     assert find_prepared_dataset(source, output_root, seed=42, deduplicate=True) is None
+
+
+def test_tool_schemas_are_preserved_and_included_in_deduplication(tmp_path):
+    source = tmp_path / "tool-data.jsonl"
+    messages = [
+        {"role": "user", "content": "Look up the weather."},
+        {"role": "assistant", "content": "I will check."},
+    ]
+    tool_a = [{"type": "function", "function": {
+        "name": "weather", "parameters": {"type": "object", "properties": {}}
+    }}]
+    tool_b = [{"type": "function", "function": {
+        "name": "calendar", "parameters": {"type": "object", "properties": {}}
+    }}]
+    rows = [
+        {"messages": messages, "tools": tool_a, "source": "first"},
+        {"messages": messages, "tools": tool_b, "source": "second"},
+        {"messages": messages, "tools": tool_a, "source": "alternate metadata"},
+    ]
+    source.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+    result = prepare_dataset(source, tmp_path / "prepared")
+    assert result["duplicates_removed"] == 1
+    records = [
+        json.loads(line)
+        for split in ("train", "validation", "test")
+        for line in result["split_paths"][split].read_text(encoding="utf-8").splitlines()
+    ]
+    assert {record["tools"][0]["function"]["name"] for record in records} == {
+        "weather", "calendar"
+    }
+    assert all("tools" not in record.get("metadata", {}) for record in records)
+
+
+def test_normalise_preserves_tool_schemas_as_training_data():
+    definitions = [{
+        "type": "function",
+        "function": {"name": "lookup", "parameters": {"type": "object", "properties": {}}},
+    }]
+    result = normalise_record({
+        "messages": [{"role": "assistant", "content": "I can look that up."}],
+        "tools": definitions,
+        "source": "test",
+    })
+    assert result["tools"] == definitions
+    assert result["metadata"] == {"source": "test"}
