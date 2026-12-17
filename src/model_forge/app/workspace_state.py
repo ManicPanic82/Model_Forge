@@ -21,7 +21,9 @@ class WorkspaceState(QObject):
 
     def __init__(self, settings: QSettings | None = None) -> None:
         super().__init__()
-        self._settings = settings or QSettings("ManicPanic82", "Model Forge")
+        self._settings = (
+            settings if settings is not None else QSettings("ManicPanic82", "Model Forge")
+        )
         self._settings.beginGroup("workspace")
         for key in self._KEYS:
             setattr(self, key, self._settings.value(key, "", type=str))

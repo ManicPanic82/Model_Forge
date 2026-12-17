@@ -21,6 +21,7 @@ def test_export_page_tracks_workspace_artifacts_without_overwriting_manual_paths
     workspace.set_last_run(run_one)
     workspace.set_config(config_one)
     workspace.set_tokenizer(tokenizer_one, tokenizer_one / "manifest.json")
+    assert workspace.last_run_path == str(run_one.resolve())
 
     page = ExportPage(JobManager(), workspace)
     qtbot.addWidget(page)
