@@ -52,3 +52,18 @@ def test_loss_chart_keeps_sparse_validation_step_coordinates(qtbot):
     assert chart.training_steps == [1, 2, 3, 4]
     assert chart.validation_steps == [2, 4]
     assert chart.validation == [2.2, 1.7]
+
+
+def test_live_timeline_caps_plot_history(qtbot):
+    page = LiveTimelinePage(JobManager())
+    qtbot.addWidget(page)
+    page._on_started("job-1", "Scratch training: long run")
+    for step in range(page.MAX_PLOT_POINTS + 25):
+        page._on_progress("job-1", 0, "METRICS " + json.dumps({
+            "step": step + 1,
+            "total_steps": page.MAX_PLOT_POINTS + 25,
+            "train_loss": 3.0,
+        }))
+    assert len(page._training_losses) == page.MAX_PLOT_POINTS
+    assert page._training_steps[0] == 26
+    assert page._training_steps[-1] == page.MAX_PLOT_POINTS + 25
