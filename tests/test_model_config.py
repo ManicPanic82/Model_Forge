@@ -47,3 +47,20 @@ def test_zero_attention_heads_returns_validation_error_not_exception():
 def test_invalid_tokenizer_fingerprint_is_rejected():
     config = ModelConfig(tokenizer_sha256="not-a-sha")
     assert any("64-character hexadecimal" in error for error in config.validate())
+
+
+def test_config_schema_version_and_unknown_fields_are_reported(tmp_path):
+    path = tmp_path / "future.json"
+    path.write_text(json.dumps({"schema_version": 99}), encoding="utf-8")
+    with pytest.raises(ValueError, match="schema version"):
+        ModelConfig.load(path)
+
+    path.write_text(json.dumps({"unexpected_option": True}), encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown fields"):
+        ModelConfig.load(path)
+
+
+def test_config_loads_legacy_unversioned_config(tmp_path):
+    path = tmp_path / "legacy.json"
+    path.write_text(json.dumps({"vocab_size": 1024}), encoding="utf-8")
+    assert ModelConfig.load(path).vocab_size == 1024
