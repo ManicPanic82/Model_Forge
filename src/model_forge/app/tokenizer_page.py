@@ -40,6 +40,7 @@ class TokenizerPage(QWidget):
         intro.setWordWrap(True)
         form = QFormLayout()
         initial_split = workspace.train_split_path if workspace and workspace.train_split_path and Path(workspace.train_split_path).is_file() else ""
+        self._auto_source_path = initial_split
         self.source = QLabel(initial_split or "No training split selected")
         browse = QPushButton("Choose JSONL split")
         browse.clicked.connect(self.browse)
@@ -79,6 +80,19 @@ class TokenizerPage(QWidget):
         layout.addWidget(self.report, 1)
         self._jobs.job_succeeded.connect(self._on_success)
         self._jobs.job_failed.connect(self._on_failure)
+        if self._workspace:
+            self._workspace.changed.connect(self._sync_workspace_source)
+            self._sync_workspace_source()
+
+    def _sync_workspace_source(self) -> None:
+        if not self._workspace or not self._workspace.has("train_split_path"):
+            return
+        current = self.source.text()
+        if current not in {self._auto_source_path, "No training split selected"}:
+            return
+        path = self._workspace.train_split_path
+        self.source.setText(path)
+        self._auto_source_path = path
 
     def _open_next_step(self) -> None:
         target = self.next_step_button.property("target_tab") or "Architecture Studio"
@@ -90,7 +104,9 @@ class TokenizerPage(QWidget):
             "JSONL datasets (*.jsonl *.ndjson)",
         )
         if path:
-            self.source.setText(str(Path(path).expanduser().resolve()))
+            resolved = str(Path(path).expanduser().resolve())
+            self.source.setText(resolved)
+            self._auto_source_path = resolved
 
     def start_training(self) -> None:
         source = Path(self.source.text()).expanduser().resolve()
@@ -182,6 +198,7 @@ class TokenizerPage(QWidget):
                 f"Tokenizer: {result['tokenizer_path']}\nManifest: {result['manifest_path']}"
             )
             self._tokenizer_job_id = None
+            self.navigation_requested.emit("Architecture Studio")
         elif job_id == self._stream_job_id and "token_stream" in result:
             if self._workspace and self.source.text() != "No training split selected":
                 self._workspace.set_token_stream(self.source.text(), result)
@@ -194,6 +211,7 @@ class TokenizerPage(QWidget):
                 f"Stream: {result['token_stream']}\nMetadata: {result['metadata_path']}"
             )
             self._stream_job_id = None
+            self.navigation_requested.emit("Training Studio")
 
     def _on_failure(self, job_id: str, details: str) -> None:
         if job_id in {self._tokenizer_job_id, self._stream_job_id}:
