@@ -14,7 +14,7 @@ ALLOWED_ROLES = {"system", "developer", "user", "assistant", "tool"}
 SPECIAL_TOKENS = [
     "<|pad|>", "<|unk|>", "<|bos|>", "<|eos|>",
     "<|system|>", "<|developer|>", "<|user|>", "<|assistant|>", "<|tool|>",
-    "<|tool_call|>", "<|tool_result|>",
+    "<|tool_call|>", "<|tool_result|>", "<|tool_schema|>",
 ]
 
 
@@ -57,6 +57,21 @@ def iter_training_text(source: str | Path, cancel_event: Any = None) -> Iterator
                     tool_calls = message.get("tool_calls")
                     if tool_calls:
                         yield f"<|tool_call|> {json.dumps(tool_calls, ensure_ascii=False, sort_keys=True)}"
+                raw_tools = record.get("tools")
+                if raw_tools is not None:
+                    if isinstance(raw_tools, str):
+                        try:
+                            raw_tools = json.loads(raw_tools)
+                        except json.JSONDecodeError as exc:
+                            raise DatasetImportError(
+                                f"Tokenizer input line {line_number} has invalid tools JSON: {exc}"
+                            ) from exc
+                    if not isinstance(raw_tools, list):
+                        raise DatasetImportError(
+                            f"Tokenizer input line {line_number} tools must be a list."
+                        )
+                    if raw_tools:
+                        yield f"<|tool_schema|> {json.dumps(raw_tools, ensure_ascii=False, sort_keys=True)}"
             elif isinstance(record.get("text"), str):
                 yield record["text"]
             else:

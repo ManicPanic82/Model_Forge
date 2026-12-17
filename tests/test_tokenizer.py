@@ -74,3 +74,34 @@ def test_tokenizer_rejects_unknown_message_roles(tmp_path):
     }) + "\n", encoding="utf-8")
     with pytest.raises(DatasetImportError, match="unsupported message role"):
         list(iter_training_text(source))
+
+
+def test_tokenizer_iterator_includes_tool_schemas(tmp_path):
+    source = tmp_path / "tool-train.jsonl"
+    tools = [{
+        "type": "function",
+        "function": {
+            "name": "lookup",
+            "description": "Look up a value.",
+            "parameters": {"type": "object", "properties": {"key": {"type": "string"}}},
+        },
+    }]
+    source.write_text(json.dumps({
+        "messages": [
+            {"role": "user", "content": "Look up a value."},
+            {"role": "assistant", "content": None, "tool_calls": [{
+                "id": "call-1",
+                "type": "function",
+                "function": {"name": "lookup", "arguments": {"key": "x"}},
+            }]},
+            {"role": "tool", "tool_call_id": "call-1", "content": "Found."},
+            {"role": "assistant", "content": "Found it."},
+        ],
+        "tools": tools,
+    }) + "\n", encoding="utf-8")
+
+    texts = list(iter_training_text(source))
+
+    assert any(item.startswith("<|tool_call|>") for item in texts)
+    assert any(item.startswith("<|tool_schema|>") and "lookup" in item for item in texts)
+    assert "<|tool_schema|>" in SPECIAL_TOKENS
