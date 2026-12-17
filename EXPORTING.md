@@ -2,7 +2,7 @@
 
 ## Current export: native checkpoint bundle
 
-The Export Centre currently creates a **Model Forge native checkpoint bundle**. It is a portable training artifact, not an inference-ready model.
+The Export Centre creates a **Model Forge native checkpoint bundle**. It is a portable training artifact that can be loaded by the Model Forge native inference runtime. It is not a self-contained executable or a Hugging Face Transformers model directory.
 
 The bundle contains:
 
@@ -24,16 +24,14 @@ Before export, Model Forge verifies that the configuration vocabulary and tokeni
 
 The output is a folder named model-name-forge-checkpoint containing checkpoint.pt, config.json, tokenizer/, README.md and bundle.json.
 
-PyTorch checkpoint files are trusted local artifacts. Do not load checkpoints from unknown sources. Model Forge's export step copies the checkpoint without deserializing it.
+PyTorch checkpoint files are trusted local artifacts. Do not load checkpoints from unknown sources. The export step copies the checkpoint without deserializing it. When the bundle is loaded for inference, Model Forge verifies every recorded file size and SHA-256, checks the tokenizer and architecture bindings, and uses PyTorch's restricted `weights_only=True` deserialiser.
 
 ## Not yet supported
 
-This native bundle is **not** a Hugging Face Transformers model directory and cannot be loaded as a general-purpose inference model. It does not currently provide:
-
-- A standalone Forge decoder inference loader.
-- Hugging Face save_pretrained export.
+The native bundle is loadable by Model Forge's own `forge_decoder_v1` runtime, but it is **not** a Hugging Face Transformers model directory or a self-contained executable. The following remain unsupported:
+- Hugging Face `save_pretrained` export.
 - GGUF conversion or quantisation.
 - An Ollama Modelfile or deployment package.
 - Automatic model quality or target-runtime validation.
 
-These are separate roadmap items. Model Forge will only advertise those formats after architecture-specific conversion and load/inference tests are implemented.
+These are separate roadmap items. Model Forge will only advertise those formats after architecture-specific conversion and load/inference tests are implemented. See [Native inference](INFERENCE.md) for the desktop workflow and Python API.
