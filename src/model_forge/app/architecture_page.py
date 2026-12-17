@@ -137,7 +137,7 @@ class ArchitecturePage(QWidget):
                 self._tokenizer_bound_vocab_size = None
                 self._vocab_before_tokenizer = None
                 self.update_estimate()
-                self.report.append("\\nWorkspace tokenizer cleared. Architecture vocabulary restored.")
+                self.report.append("\nWorkspace tokenizer cleared. Architecture vocabulary restored.")
             return
         try:
             updated = config_for_tokenizer(self.current_config(), manifest)
