@@ -250,7 +250,7 @@ def _load_dataset(
         # Json per message avoids Arrow coercing different tool argument shapes.
         features = {"messages": list_feature(json_feature())}
         if _jsonl_has_field(path, "tools"):
-            features["tools"] = json_feature()
+            features["tools"] = list_feature(json_feature())
         kwargs["features"] = features_type(features)
     dataset = load_dataset("json", data_files=str(path), split="train", **kwargs)
     return validate_conversation_dataset(dataset, label)

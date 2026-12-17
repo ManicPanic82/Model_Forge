@@ -500,5 +500,6 @@ def test_dataset_loader_uses_json_features_for_unstructured_tool_data(tmp_path):
     assert isinstance(captured["kwargs"]["features"], Features)
     assert isinstance(captured["kwargs"]["features"]["messages"], ListFeature)
     assert isinstance(captured["kwargs"]["features"]["messages"].feature, JsonFeature)
-    assert isinstance(captured["kwargs"]["features"]["tools"], JsonFeature)
+    assert isinstance(captured["kwargs"]["features"]["tools"], ListFeature)
+    assert isinstance(captured["kwargs"]["features"]["tools"].feature, JsonFeature)
     assert cleaned.column_names == ["messages", "tools"]
