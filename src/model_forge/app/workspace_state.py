@@ -45,6 +45,7 @@ class WorkspaceState(QObject):
                 self._settings.setValue(key, path)
                 changed = True
         self._settings.endGroup()
+        self._settings.sync()
         if changed:
             self.changed.emit()
 
