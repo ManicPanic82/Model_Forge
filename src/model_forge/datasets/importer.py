@@ -90,8 +90,14 @@ def _iter_records(path: Path) -> Iterator[dict[str, Any]]:
             raise DatasetImportError(
                 "Parquet import requires the optional datasets extra. Install the datasets extra to enable it."
             ) from exc
-        for item in dataset:
-            yield dict(item)
+        try:
+            dataset = load_dataset(
+                "parquet", data_files={"train": str(path)}, split="train", streaming=True
+            )
+            for item in dataset:
+                yield dict(item)
+        except Exception as exc:
+            raise DatasetImportError(f"Could not read Parquet dataset {path}: {exc}") from exc
         return
     raise DatasetImportError(f"Unsupported file type: {suffix or '(no extension)'}")
 
@@ -113,7 +119,8 @@ def inspect_dataset(path: str | Path, sample_size: int = 8) -> DatasetPreview:
     except (OSError, UnicodeError, json.JSONDecodeError, csv.Error) as exc:
         raise DatasetImportError(str(exc)) from exc
     if source.suffix.lower() == ".txt":
-        total = sum(1 for line in source.open("r", encoding="utf-8-sig") if line.strip())
+        with source.open("r", encoding="utf-8-sig") as handle:
+            total = sum(1 for line in handle if line.strip())
     elif source.suffix.lower() in {".json", ".csv"}:
         total = _count_records(source)
     columns = tuple(dict.fromkeys(key for sample in samples for key in sample))
