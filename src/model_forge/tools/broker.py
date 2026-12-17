@@ -463,7 +463,11 @@ class ToolBroker:
 
         duration = int((time.monotonic() - started) * 1000)
         if not succeeded:
-            status = "cancelled" if isinstance(payload, ToolCancelled) else "failed"
+            status = (
+                "timeout"
+                if isinstance(payload, ToolCancelled) and time.monotonic() >= deadline
+                else "cancelled" if isinstance(payload, ToolCancelled) else "failed"
+            )
             message = str(payload) or type(payload).__name__
             self._audit({
                 "audit_id": audit_id,
