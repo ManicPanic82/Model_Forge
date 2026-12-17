@@ -54,6 +54,60 @@ def normalise_record(record: dict[str, Any]) -> dict[str, Any]:
 def _canonical_line(record: dict[str, Any]) -> str:
     return json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":"), default=str)
 
+def find_prepared_dataset(
+    source: str | Path, output_root: str | Path,
+    train_ratio: float = 0.8, validation_ratio: float = 0.1, test_ratio: float = 0.1,
+    seed: int = 42, deduplicate: bool = True,
+) -> dict[str, Any] | None:
+    """Return an existing prepared dataset when its source and settings match exactly."""
+    input_path = Path(source).expanduser().resolve()
+    if not input_path.is_file():
+        return None
+    source_digest = hashlib.sha256()
+    with input_path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            source_digest.update(chunk)
+    expected_ratios = {
+        "train": train_ratio, "validation": validation_ratio, "test": test_ratio,
+    }
+    root = Path(output_root).expanduser().resolve()
+    if not root.is_dir():
+        return None
+    for manifest_path in sorted(root.glob("*/manifest.json"), reverse=True):
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if not isinstance(manifest, dict):
+                continue
+            if manifest.get("source_sha256") != source_digest.hexdigest():
+                continue
+            if manifest.get("ratios") != expected_ratios or manifest.get("seed") != seed:
+                continue
+            if manifest.get("deduplication", {}).get("enabled") is not deduplicate:
+                continue
+            splits = manifest.get("splits", {})
+            paths = {name: manifest_path.parent / splits[name]["path"]
+                     for name in ("train", "validation", "test")}
+            invalid_info = manifest.get("invalid_file", {})
+            invalid_path = manifest_path.parent / invalid_info.get("path", "invalid.jsonl")
+            if not all(path.is_file() for path in paths.values()) or not invalid_path.is_file():
+                continue
+            counts = {name: int(splits[name]["rows"]) for name in paths}
+            counts["invalid"] = int(invalid_info.get("rows", manifest.get("invalid_records", 0)))
+            return {
+                "dataset_id": manifest.get("dataset_id", manifest_path.parent.name),
+                "output_dir": manifest_path.parent,
+                "manifest_path": manifest_path,
+                "split_paths": paths,
+                "counts": counts,
+                "duplicates_removed": int(manifest.get("duplicates_removed", 0)),
+                "source_records": int(manifest.get("source_records", 0)),
+                "reused": True,
+            }
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError):
+            continue
+    return None
+
+
 def prepare_dataset(
     source: str | Path, output_root: str | Path,
     train_ratio: float = 0.8, validation_ratio: float = 0.1, test_ratio: float = 0.1,
