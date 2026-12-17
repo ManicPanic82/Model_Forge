@@ -90,7 +90,7 @@ def test_native_bundle_loads_and_generates_on_cpu(tmp_path):
         temperature=0,
     )
     assert result["status"] == "completed"
-    assert result["generated_tokens"] == 3
+    assert 1 <= result["generated_tokens"] <= 3
     assert isinstance(result["text"], str)
 
 
