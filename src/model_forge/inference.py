@@ -138,6 +138,8 @@ def load_forge_bundle(
     tokenizer = Tokenizer.from_file(str(root / "tokenizer" / "tokenizer.json"))
     if tokenizer.get_vocab_size() != config.vocab_size:
         raise ValueError("Loaded tokenizer vocabulary does not match the model configuration.")
+    if tokenizer.token_to_id("<|bos|>") is None or tokenizer.token_to_id("<|eos|>") is None:
+        raise ValueError("Native inference requires tokenizer <|bos|> and <|eos|> special tokens.")
     return {
         "model": model,
         "tokenizer": tokenizer,
