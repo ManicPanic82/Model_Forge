@@ -44,6 +44,133 @@ class DatasetImportError(ValueError):
     """Raised when a source dataset cannot be inspected or imported."""
 
 
+class _JsonStreamReader:
+    """Incremental JSON reader that decodes one value at a time."""
+
+    def __init__(self, handle: Any) -> None:
+        self.handle = handle
+        self.decoder = json.JSONDecoder()
+        self.buffer = ""
+        self.position = 0
+        self.eof = False
+
+    def _fill(self) -> None:
+        if self.position:
+            self.buffer = self.buffer[self.position:]
+            self.position = 0
+        chunk = self.handle.read(64 * 1024)
+        if chunk:
+            self.buffer += chunk
+        else:
+            self.eof = True
+
+    def skip_whitespace(self) -> None:
+        while True:
+            while self.position < len(self.buffer) and self.buffer[self.position].isspace():
+                self.position += 1
+            if self.position < len(self.buffer) or self.eof:
+                return
+            self._fill()
+
+    def peek(self) -> str:
+        self.skip_whitespace()
+        if self.position >= len(self.buffer):
+            return ""
+        return self.buffer[self.position]
+
+    def consume(self, expected: str) -> None:
+        actual = self.peek()
+        if actual != expected:
+            raise DatasetImportError(f"Invalid JSON structure: expected {expected!r}, found {actual!r}.")
+        self.position += 1
+
+    def read_value(self) -> Any:
+        self.skip_whitespace()
+        while True:
+            try:
+                value, end = self.decoder.raw_decode(self.buffer, self.position)
+                self.position = end
+                return value
+            except json.JSONDecodeError as exc:
+                if self.eof:
+                    raise DatasetImportError(f"Invalid JSON: {exc}") from exc
+                self._fill()
+
+    def array_values(self) -> Iterator[Any]:
+        self.consume("[")
+        if self.peek() == "]":
+            self.consume("]")
+            return
+        while True:
+            yield self.read_value()
+            delimiter = self.peek()
+            if delimiter == ",":
+                self.consume(",")
+            elif delimiter == "]":
+                self.consume("]")
+                return
+            else:
+                raise DatasetImportError(
+                    f"Invalid JSON array delimiter: expected ',' or ']', found {delimiter!r}."
+                )
+
+    def ensure_end(self) -> None:
+        self.skip_whitespace()
+        if self.position < len(self.buffer) or not self.eof:
+            if self.peek():
+                raise DatasetImportError("Unexpected content after the JSON dataset.")
+
+
+def _iter_json_records(path: Path) -> Iterator[dict[str, Any]]:
+    with path.open("r", encoding="utf-8-sig") as handle:
+        reader = _JsonStreamReader(handle)
+        first = reader.peek()
+        if first == "[":
+            values = reader.array_values()
+            for index, item in enumerate(values):
+                if not isinstance(item, dict):
+                    raise DatasetImportError(f"JSON item {index} is not an object.")
+                yield item
+            reader.ensure_end()
+            return
+        if first != "{":
+            raise DatasetImportError("JSON must contain an array of objects or an object with data/records.")
+        reader.consume("{")
+        root: dict[str, Any] = {}
+        found_records = False
+        if reader.peek() == "}":
+            reader.consume("}")
+        else:
+            while True:
+                key = reader.read_value()
+                if not isinstance(key, str):
+                    raise DatasetImportError("JSON object keys must be strings.")
+                reader.consume(":")
+                if key in {"data", "records"} and not found_records:
+                    found_records = True
+                    if reader.peek() != "[":
+                        raise DatasetImportError("JSON data/records property must contain an array.")
+                    for index, item in enumerate(reader.array_values()):
+                        if not isinstance(item, dict):
+                            raise DatasetImportError(f"JSON item {index} is not an object.")
+                        yield item
+                else:
+                    root[key] = reader.read_value()
+                delimiter = reader.peek()
+                if delimiter == ",":
+                    reader.consume(",")
+                elif delimiter == "}":
+                    reader.consume("}")
+                    break
+                else:
+                    raise DatasetImportError(
+                        f"Invalid JSON object delimiter: expected ',' or '}}', found {delimiter!r}."
+                    )
+        reader.ensure_end()
+        if not found_records:
+            yield root
+
+
 def _iter_records(path: Path) -> Iterator[dict[str, Any]]:
     suffix = path.suffix.lower()
     if suffix == ".txt":
@@ -67,16 +194,7 @@ def _iter_records(path: Path) -> Iterator[dict[str, Any]]:
                 yield item
         return
     if suffix == ".json":
-        with path.open("r", encoding="utf-8-sig") as handle:
-            payload = json.load(handle)
-        if isinstance(payload, dict):
-            payload = payload.get("data", payload.get("records", [payload]))
-        if not isinstance(payload, list):
-            raise DatasetImportError("JSON must contain an array of objects or an object with data/records.")
-        for index, item in enumerate(payload):
-            if not isinstance(item, dict):
-                raise DatasetImportError(f"JSON item {index} is not an object.")
-            yield item
+        yield from _iter_json_records(path)
         return
     if suffix == ".csv":
         with path.open("r", encoding="utf-8-sig", newline="") as handle:
@@ -132,14 +250,7 @@ def _count_records(path: Path) -> int:
     if suffix == ".csv":
         with path.open("r", encoding="utf-8-sig", newline="") as handle:
             return max(0, sum(1 for _ in csv.DictReader(handle)))
-    with path.open("r", encoding="utf-8-sig") as handle:
-        payload = json.load(handle)
-    if isinstance(payload, list):
-        return len(payload)
-    if isinstance(payload, dict):
-        records = payload.get("data", payload.get("records"))
-        return len(records) if isinstance(records, list) else 1
-    return 0
+    return sum(1 for _ in _iter_json_records(path))
 
 
 def import_dataset(
