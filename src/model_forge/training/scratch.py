@@ -231,7 +231,7 @@ def train_scratch_model(
             torch.cuda.set_rng_state_all(
                 [state.cpu() for state in checkpoint["cuda_rng_state"]]
             )
-        history = list(checkpoint.get("history", []))
+        history = list(checkpoint.get("history", []))[-2000:]
         # Discard metric rows from work performed after this checkpoint.
         if metrics_path.is_file():
             retained = []
@@ -269,11 +269,11 @@ def train_scratch_model(
     last_completed_step = start_step
     if target_device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(target_device)
+    metrics_handle = metrics_path.open("a", encoding="utf-8")
     gpu_monitor = NvidiaSmiMonitor() if target_device.type == "cuda" else None
     if gpu_monitor is not None:
         gpu_monitor.start()
     run_started = time.perf_counter()
-    metrics_handle = metrics_path.open("a", encoding="utf-8")
     try:
         for step in range(start_step + 1, config.max_steps + 1):
             if cancel_event is not None and cancel_event.is_set():
