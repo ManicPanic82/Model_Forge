@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -40,6 +41,7 @@ class RegistryPage(QWidget):
         super().__init__()
         self._jobs = jobs
         self._job_id: str | None = None
+        self._job_kind: str | None = None
         if registry is None:
             paths = SettingsStore().load_paths()
             self._database_path = paths.workspace / "registry.sqlite3"
@@ -98,12 +100,15 @@ class RegistryPage(QWidget):
         controls = QHBoxLayout()
         self.register_button = QPushButton("Register artifact")
         self.register_button.clicked.connect(self.register_artifact)
+        self.register_evaluation_button = QPushButton("Register evaluation report")
+        self.register_evaluation_button.clicked.connect(self.register_evaluation_report)
         self.refresh_button = QPushButton("Refresh")
         self.refresh_button.clicked.connect(self.refresh)
         self.cancel_button = QPushButton("Cancel")
         self.cancel_button.setEnabled(False)
         self.cancel_button.clicked.connect(self.cancel_registration)
         controls.addWidget(self.register_button)
+        controls.addWidget(self.register_evaluation_button)
         controls.addWidget(self.refresh_button)
         controls.addWidget(self.cancel_button)
         controls.addStretch(1)
@@ -115,6 +120,12 @@ class RegistryPage(QWidget):
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.itemSelectionChanged.connect(self._show_selection)
+        self.evaluations_table = QTableWidget(0, 5)
+        self.evaluations_table.setHorizontalHeaderLabels(
+            ["Evaluation ID", "Model artifact", "Dataset SHA-256", "Metrics", "Report path"]
+        )
+        self.evaluations_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.evaluations_table.horizontalHeader().setStretchLastSection(True)
         self.details = QTextEdit()
         self.details.setReadOnly(True)
         self.details.setPlaceholderText("Select an artifact to inspect its metadata and lineage.")
@@ -125,7 +136,10 @@ class RegistryPage(QWidget):
         layout.addWidget(self.database_label)
         layout.addLayout(form)
         layout.addLayout(controls)
+        layout.addWidget(QLabel("Registered artifacts"))
         layout.addWidget(self.table, 2)
+        layout.addWidget(QLabel("Evaluation history"))
+        layout.addWidget(self.evaluations_table, 1)
         layout.addWidget(QLabel("Artifact details"))
         layout.addWidget(self.details, 1)
         layout.addWidget(self.status)
@@ -176,7 +190,22 @@ class RegistryPage(QWidget):
                     item.setData(Qt.ItemDataRole.UserRole, record.artifact_id)
                 self.table.setItem(row, column, item)
         self.table.resizeColumnsToContents()
-        self.status.setText(f"{len(records)} artifact(s) registered.")
+        evaluations = self._registry.list_evaluations(limit=500) if self._registry else []
+        self.evaluations_table.setRowCount(len(evaluations))
+        for row, record in enumerate(evaluations):
+            values = [
+                record.evaluation_id,
+                record.artifact_id or "",
+                record.dataset_sha256 or "",
+                json.dumps(record.metrics, sort_keys=True),
+                record.report_path,
+            ]
+            for column, value in enumerate(values):
+                self.evaluations_table.setItem(row, column, QTableWidgetItem(value))
+        self.evaluations_table.resizeColumnsToContents()
+        self.status.setText(
+            f"{len(records)} artifact(s) and {len(evaluations)} evaluation report(s) registered."
+        )
 
     def _selected_artifact_id(self) -> str | None:
         selected = self.table.selectedItems()
@@ -234,10 +263,36 @@ class RegistryPage(QWidget):
             report(100, "Artifact registered.")
             return record.to_dict()
 
+        self._job_kind = "artifact"
         self._job_id = self._jobs.submit(f"Register artifact: {name}", operation)
         self.register_button.setEnabled(False)
+        self.register_evaluation_button.setEnabled(False)
         self.cancel_button.setEnabled(True)
         self.status.setText("Artifact hashing and registration queued...")
+
+    def register_evaluation_report(self) -> None:
+        path = Path(self.path_input.text()).expanduser()
+        if not path.is_file():
+            QMessageBox.information(
+                self, "Report required", "Choose a completed Evaluation Lab report.json file."
+            )
+            return
+        artifact_id = self._selected_artifact_id() if self.parent_checkbox.isChecked() else None
+
+        def operation(cancel: Any, report: Any) -> dict[str, Any]:
+            if cancel.is_set():
+                raise InterruptedError("Evaluation registration cancelled.")
+            report(25, "Validating and registering evaluation report...")
+            record = self._get_registry().register_evaluation(path, artifact_id=artifact_id)
+            report(100, "Evaluation report registered.")
+            return record.to_dict()
+
+        self._job_kind = "evaluation"
+        self._job_id = self._jobs.submit("Register evaluation report", operation)
+        self.register_button.setEnabled(False)
+        self.register_evaluation_button.setEnabled(False)
+        self.cancel_button.setEnabled(True)
+        self.status.setText("Evaluation report registration queued...")
 
     def cancel_registration(self) -> None:
         if self._job_id and self._jobs.cancel(self._job_id):
@@ -252,11 +307,14 @@ class RegistryPage(QWidget):
             return
         self._finish()
         payload = result if isinstance(result, dict) else {}
-        self.name_input.clear()
         self.path_input.clear()
         self.parent_checkbox.setChecked(False)
         self.refresh()
-        self.status.setText(f"Registered {payload.get('name', 'artifact')} successfully.")
+        if self._job_kind == "evaluation":
+            self.status.setText("Evaluation report registered successfully.")
+        else:
+            self.name_input.clear()
+            self.status.setText(f"Registered {payload.get('name', 'artifact')} successfully.")
 
     def _on_failure(self, job_id: str, details: str) -> None:
         if job_id != self._job_id:
@@ -272,5 +330,7 @@ class RegistryPage(QWidget):
 
     def _finish(self) -> None:
         self.register_button.setEnabled(True)
+        self.register_evaluation_button.setEnabled(True)
         self.cancel_button.setEnabled(False)
         self._job_id = None
+        self._job_kind = None
