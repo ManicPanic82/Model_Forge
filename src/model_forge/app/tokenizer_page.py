@@ -41,7 +41,13 @@ class TokenizerPage(QWidget):
         )
         intro.setWordWrap(True)
         form = QFormLayout()
-        initial_split = workspace.train_split_path if workspace and workspace.train_split_path and Path(workspace.train_split_path).is_file() else ""
+        if workspace and workspace.has("train_split_path"):
+            initial_split = workspace.train_split_path
+            if (workspace.has("train_token_stream_path") and workspace.has("validation_split_path")
+                    and not workspace.has("validation_token_stream_path")):
+                initial_split = workspace.validation_split_path
+        else:
+            initial_split = ""
         self._auto_source_path = initial_split
         self.source = QLabel(initial_split or "No training split selected")
         browse = QPushButton("Choose JSONL split")
@@ -100,6 +106,9 @@ class TokenizerPage(QWidget):
         if self._manual_source:
             return
         path = self._workspace.train_split_path if self._workspace.has("train_split_path") else ""
+        if (self._workspace.has("train_token_stream_path") and self._workspace.has("validation_split_path")
+                and not self._workspace.has("validation_token_stream_path")):
+            path = self._workspace.validation_split_path
         self.source.setText(path or "No training split selected")
         self._auto_source_path = path
 
