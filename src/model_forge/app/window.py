@@ -57,8 +57,8 @@ class MainWindow(QMainWindow):
             "Export Centre", "Package Hugging Face models and validated GGUF/Ollama exports."
         ), "Export")
 
-        self.workspace.changed.connect(self.dashboard.refresh)
-        tabs.currentChanged.connect(lambda _index: self.dashboard.refresh())
+        self.workspace.changed.connect(lambda: self._refresh_dashboard(tabs))
+        tabs.currentChanged.connect(lambda _index: self._refresh_dashboard(tabs))
         self.setCentralWidget(tabs)
         self.statusBar().showMessage(f"Model Forge {__version__} | Local model-development workspace")
 
@@ -115,14 +115,13 @@ class MainWindow(QMainWindow):
         footer.setStyleSheet("color: palette(mid); margin-top: 12px;")
         layout.addWidget(footer)
         layout.addStretch(1)
-        self.refresh = lambda: self._refresh_dashboard(tabs)
         self._refresh_dashboard(tabs)
         return page
 
     def _refresh_dashboard(self, tabs: QTabWidget) -> None:
         for row, key, label in self.workflow_rows:
             ready = self.workspace.has(key)
-            row.setText(f"{'✔' if ready else '○'}   {label}")
+            row.setText(f"{'✔' if ready else '✗'}   {label}")
         if not self.workspace.has("train_split_path"):
             self._next_tab = 3
             self.next_button.setText("Next step: Prepare a dataset")
@@ -140,7 +139,7 @@ class MainWindow(QMainWindow):
             self.next_button.setText("Next step: Train your model")
         else:
             self._next_tab = 9
-            self.next_button.setText("Next step: Evaluate your model")
+            self.next_button.setText("Next step: Evaluate your model (planned)")
         validation = self.workspace.has("validation_token_stream_path")
         self.validation_note.setText(
             "✔ Validation token stream ready." if validation
