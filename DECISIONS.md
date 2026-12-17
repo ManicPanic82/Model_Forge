@@ -114,3 +114,20 @@ Qwen3-0.6B-Instruct is the first assistant benchmark candidate. SmolLM2-360M-Ins
 Evaluate bitsandbytes NF4/FP4 and 8-bit optimizer support on the GTX 1660 using an isolated environment. Do not target the GTX 980 for this backend because current documented Windows CUDA builds target sm60 and above, while the GTX 980 is sm52.
 
 **Reason:** Current upstream Windows build guidance includes CUDA 12.4-12.6 targets that cover sm75. Exact package/runtime compatibility still needs an end-to-end smoke test.
+
+
+## ADR-014: TRL and PEFT as the canonical SFT path
+
+**Status:** Accepted
+
+Use TRL `SFTTrainer` with PEFT LoRA as the default supervised fine-tuning implementation. Keep Transformers, TRL, PEFT and Accelerate behind a lazy-loaded backend adapter. Unsloth is an optional accelerated backend that Model Forge detects and delegates to when compatible. QLoRA through bitsandbytes is a separately gated capability, not a guaranteed Windows feature.
+
+**Reason:** TRL already handles standard and conversational SFT formats, model chat templates, evaluation datasets, checkpointing and PEFT adapter training. Reimplementing these systems would create unnecessary maintenance and compatibility risk. Hardware and runtime support varies, so backend selection must be evidence-based.
+
+**Consequences:**
+- Base model and adapter are separate artifacts with independent lineage.
+- Hub base models require a recorded immutable revision; local bases require a reproducible fingerprint.
+- Train and validation splits may be passed to the trainer; the test split is reserved for evaluation.
+- QLoRA and Unsloth availability are runtime-probed. The GTX 1660 meets documented compute-capability thresholds; the GTX 980 does not.
+- Full fine-tuning remains disabled until a measured resource preflight demonstrates it is viable.
+- Dependency versions are not frozen until a clean Windows environment passes import, load, forward/backward, short SFT, save and reload tests.
