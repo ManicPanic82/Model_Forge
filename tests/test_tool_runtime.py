@@ -105,7 +105,8 @@ def test_runtime_never_executes_malformed_or_unregistered_calls(tmp_path):
             "id": "bad",
             "type": "function",
             "function": {"name": "not.registered", "arguments": "{}"},
-        }]}
+        }]},
+        {"role": "assistant", "content": "That tool is unavailable."},
     ])
     result = runtime.run(
         [{"role": "user", "content": "Run something."}],
