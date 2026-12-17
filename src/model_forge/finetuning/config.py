@@ -25,6 +25,7 @@ class FineTuningConfig:
     output_dir: Path
     revision: str | None = None
     validation_dataset: Path | None = None
+    dataset_manifest_path: Path | None = None
     backend: str = "trl"
     method: str = "lora"
     device_index: int = 0
@@ -34,7 +35,7 @@ class FineTuningConfig:
     gradient_accumulation_steps: int = 8
     learning_rate: float = 1e-4
     num_train_epochs: float = 1.0
-    max_steps: int = -1
+    max_steps: int = 100
     logging_steps: int = 1
     save_steps: int = 50
     eval_steps: int = 50
@@ -126,6 +127,41 @@ class FineTuningConfig:
             elif train_path.resolve() == validation_path.resolve():
                 errors.append("Training and validation data must be different files.")
 
+        if self.dataset_manifest_path is not None:
+            source_manifest_path = Path(self.dataset_manifest_path).expanduser()
+            if not source_manifest_path.is_file():
+                errors.append("The prepared dataset manifest does not exist.")
+            else:
+                try:
+                    source_manifest = json.loads(source_manifest_path.read_text(encoding="utf-8"))
+                    splits = source_manifest.get("splits", {})
+                    train_info = splits.get("train") if isinstance(splits, dict) else None
+                    if not isinstance(train_info, dict) or not train_info.get("path"):
+                        errors.append("Dataset manifest does not identify its training split.")
+                    else:
+                        expected_train = (source_manifest_path.parent / train_info["path"]).resolve()
+                        if train_path.resolve() != expected_train:
+                            errors.append("Fine-tuning training data must be the manifest's train split.")
+                    if validation_path is not None and isinstance(splits, dict):
+                        validation_info = splits.get("validation")
+                        test_info = splits.get("test")
+                        expected_validation = (
+                            (source_manifest_path.parent / validation_info["path"]).resolve()
+                            if isinstance(validation_info, dict) and validation_info.get("path")
+                            else None
+                        )
+                        expected_test = (
+                            (source_manifest_path.parent / test_info["path"]).resolve()
+                            if isinstance(test_info, dict) and test_info.get("path")
+                            else None
+                        )
+                        if expected_test is not None and validation_path.resolve() == expected_test:
+                            errors.append("The test split is reserved for final evaluation and cannot be used for training.")
+                        elif expected_validation is None or validation_path.resolve() != expected_validation:
+                            errors.append("Fine-tuning evaluation data must be the manifest's validation split.")
+                except (OSError, ValueError, TypeError, KeyError) as exc:
+                    errors.append(f"Prepared dataset manifest could not be validated: {exc}")
+
         output_path = Path(self.output_dir).expanduser()
         if not str(self.output_dir).strip():
             errors.append("An output directory is required.")
@@ -140,7 +176,7 @@ class FineTuningConfig:
 
     def to_dict(self) -> dict[str, Any]:
         values = asdict(self)
-        for key in ("train_dataset", "output_dir", "validation_dataset"):
+        for key in ("train_dataset", "output_dir", "validation_dataset", "dataset_manifest_path"):
             value = values[key]
             values[key] = str(value) if value is not None else None
         values["target_modules"] = list(self.target_modules)
@@ -172,6 +208,10 @@ class FineTuningConfig:
             data["validation_dataset"] = Path(data["validation_dataset"])
         else:
             data["validation_dataset"] = None
+        if data.get("dataset_manifest_path"):
+            data["dataset_manifest_path"] = Path(data["dataset_manifest_path"])
+        else:
+            data["dataset_manifest_path"] = None
         data["target_modules"] = tuple(data.get("target_modules", ()))
         config = cls(**data)
         errors = config.validate()
