@@ -95,7 +95,15 @@ class LossChart(QWidget):
             painter.drawPath(path)
 
         draw_series(self.training, self.training_steps, QColor("#3b82f6"))
-        draw_series(self.validation, self.validation_steps, QColor("#f59e0b"))
+        # Validation is sampled sparsely at eval intervals: show measurements, not an
+        # interpolated continuous line that implies unobserved values.
+        validation_color = QColor("#f59e0b")
+        painter.setPen(QPen(validation_color, 1.5))
+        painter.setBrush(validation_color)
+        for step, value in zip(self.validation_steps, self.validation):
+            x = rect.left() + rect.width() * (step - min_step) / step_span
+            y = rect.bottom() - (value - low) / max(1e-9, high - low) * rect.height()
+            painter.drawEllipse(QPointF(x, y), 4.0, 4.0)
         painter.setPen(self.palette().text().color())
         painter.drawText(rect.left(), self.height() - 2, "Optimisation step")
         painter.drawText(rect.right() - 155, 14,
