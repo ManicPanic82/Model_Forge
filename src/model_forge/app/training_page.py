@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
 )
 
 from model_forge.core.jobs import JobManager
+from model_forge.app.workspace_state import WorkspaceState
 
 
 def _execute_training(
@@ -208,9 +209,10 @@ def _execute_training(
 class TrainingPage(QWidget):
     """A small guided UI for launching and cancelling scratch-training jobs."""
 
-    def __init__(self, jobs: JobManager) -> None:
+    def __init__(self, jobs: JobManager, workspace: WorkspaceState | None = None) -> None:
         super().__init__()
         self._jobs = jobs
+        self._workspace = workspace
         self._job_id: str | None = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
@@ -225,9 +227,12 @@ class TrainingPage(QWidget):
         intro.setWordWrap(True)
         form = QFormLayout()
 
-        self.config_path = QLineEdit("No model config selected")
-        self.token_path = QLineEdit("No token stream selected")
-        self.validation_path = QLineEdit("")
+        config_value = workspace.config_path if workspace and workspace.has("config_path") else "No model config selected"
+        token_value = workspace.train_token_stream_path if workspace and workspace.has("train_token_stream_path") else "No token stream selected"
+        validation_value = workspace.validation_token_stream_path if workspace and workspace.has("validation_token_stream_path") else ""
+        self.config_path = QLineEdit(config_value)
+        self.token_path = QLineEdit(token_value)
+        self.validation_path = QLineEdit(validation_value)
         self.resume_path = QLineEdit("")
         self.output_path = QLineEdit(str(Path.home() / "ModelForgeRuns" / "Forge-001"))
         form.addRow("Architecture config", self._browse_row(self.config_path, "config"))
