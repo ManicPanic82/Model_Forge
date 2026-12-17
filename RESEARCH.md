@@ -168,3 +168,52 @@ Qwen's official llama.cpp guide documents conversion from Hugging Face model dir
 | Scratch demonstrator | Forge-001, ~10M parameters | Build natively; not a production assistant |
 
 The selected base must be pinned to an immutable Hub revision in each project. Benchmark both quality and memory; do not select by parameter count alone.
+
+
+## 12. Fine-tuning backend research (17 December 2026)
+
+### Canonical SFT backend
+
+Use Hugging Face TRL `SFTTrainer` as the canonical supervised fine-tuning engine, with PEFT for LoRA adapters. The current TRL SFT documentation accepts conversational records with a `messages` list and applies the model chat template automatically. It supports an evaluation dataset, adapter configuration, checkpoint resume and saving through the Trainer interface.
+
+For prompt-completion records, TRL computes loss on completion tokens by default. For conversational records, assistant-only loss is available when the model chat template supports generation markers; this must be probed rather than assumed. Model Forge should expose the selected loss policy and record it in the run manifest.
+
+Current documentation/release references:
+- TRL SFT Trainer: https://huggingface.co/docs/trl/sft_trainer
+- TRL 1.20.0 release: https://pypi.org/project/trl/1.20.0/
+- PEFT: https://huggingface.co/docs/peft/
+- Transformers PEFT integration: https://huggingface.co/docs/transformers/peft
+
+### Dependency compatibility snapshot
+
+The current upstream TRL project metadata requires Python 3.11+, Accelerate 1.12+, Transformers 4.56.2+ (with a documented exclusion for a specific broken version), PyTorch 2.6+, and PEFT 0.18+ when the PEFT extra is used. On 17 December 2026, PyPI showed TRL 1.20.0, Transformers 5.27.1, PEFT 0.21.3 and Accelerate 1.16.0 as recent releases.
+
+These are a research snapshot, not an instruction to pin those exact versions. Keep the fine-tuning extra isolated from the desktop and scratch-training dependencies. Select a tested compatibility range only after a clean Windows environment smoke test. Avoid allowing an unrelated optional install to replace the user's working PyTorch/CUDA stack without an explicit environment plan.
+
+- TRL project metadata: https://github.com/huggingface/trl/blob/main/pyproject.toml
+- Transformers PyPI: https://pypi.org/project/transformers/
+- PEFT PyPI: https://pypi.org/project/peft/
+- Accelerate PyPI: https://pypi.org/project/accelerate/
+
+### QLoRA and Windows
+
+The bitsandbytes installation guide currently lists Windows x86-64 CUDA wheels for CUDA 11.8 and 12.4-12.6. Its documented NVIDIA minimum for NF4/FP4 and 8-bit optimizer features is compute capability 6.0. This includes the GTX 1660 (sm75) but excludes the GTX 980 (sm52). The published Windows support matrix and the user's Windows 10 environment still require an end-to-end import, 4-bit quantisation and one-step training test before QLoRA is advertised as stable.
+
+- bitsandbytes installation: https://huggingface.co/docs/bitsandbytes/installation
+- bitsandbytes release notes: https://github.com/bitsandbytes-foundation/bitsandbytes/releases
+
+### Unsloth
+
+Unsloth documents native Windows installation and a minimum NVIDIA compute capability of 7.0. The GTX 1660 (sm75) meets that hardware threshold; the GTX 980 (sm52) does not. Unsloth remains an optional accelerated backend. Model Forge should detect it and delegate to its supported model/training implementation instead of recreating Unsloth's optimisations. A capability check must still verify the actual installed Windows/PyTorch/CUDA combination.
+
+- Windows installation: https://unsloth.ai/docs/get-started/install/windows-installation
+- Requirements: https://unsloth.ai/docs/get-started/fine-tuning-for-beginners/unsloth-requirements
+
+### Implementation boundaries
+
+1. Keep the base model reference/revision and adapter artifact as separate lineage objects.
+2. Never overwrite or merge the original base model during adapter training.
+3. Require an explicit immutable revision for Hub models, or record a local base-model fingerprint for local directories.
+4. Keep test splits out of trainer inputs. Training uses train; evaluation uses validation; test remains reserved for the Evaluation Lab.
+5. Load optional packages lazily and report missing/incompatible capabilities without preventing the desktop app from launching.
+6. Do not enable full fine-tuning or QLoRA solely because the UI offers the option. Preflight actual GPU capability, available VRAM, quantisation backend and estimated workload first.
