@@ -53,6 +53,7 @@ class WorkspaceState(QObject):
         self._set(
             dataset_path=records_path,
             train_split_path="", validation_split_path="", test_split_path="",
+            tokenizer_path="", tokenizer_manifest_path="", config_path="",
             train_token_stream_path="", validation_token_stream_path="", test_token_stream_path="",
             last_run_path="",
         )
