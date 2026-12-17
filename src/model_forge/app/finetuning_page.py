@@ -253,7 +253,7 @@ class FineTuningPage(QWidget):
 
     def _new_output_dir(self) -> Path:
         root = SettingsStore().load_paths().outputs / "fine_tuning"
-        run_name = datetime.now(UTC).strftime("sft-%Y%m%dT%H%M%SZ")
+        run_name = datetime.now(UTC).strftime("sft-%Y%m%dT%H%M%S%fZ")
         return root / run_name
 
     def _sync_workspace_artifacts(self) -> None:
@@ -337,6 +337,11 @@ class FineTuningPage(QWidget):
             (item for item in self._capabilities.devices if item.index == device_index),
             None,
         )
+        if backend == "unsloth" and device_index not in self._capabilities.unsloth_device_indices:
+            self.backend_combo.blockSignals(True)
+            self.backend_combo.setCurrentIndex(max(0, self.backend_combo.findData("trl")))
+            self.backend_combo.blockSignals(False)
+            backend = "trl"
         current_method = self.method_combo.currentData()
         self.method_combo.clear()
         self.method_combo.addItem("LoRA", "lora")
@@ -516,6 +521,7 @@ class FineTuningPage(QWidget):
         self.cancel_button.setEnabled(False)
         self.refresh_button.setEnabled(True)
         self.start_button.setEnabled(bool(self._capabilities and self._capabilities.core_sft_ready))
+        self.output_dir_input.setText(str(self._new_output_dir()))
 
     def _on_job_cancelled(self, job_id: str) -> None:
         if job_id == self._capability_job_id:
@@ -530,3 +536,4 @@ class FineTuningPage(QWidget):
             self.cancel_button.setEnabled(False)
             self.refresh_button.setEnabled(True)
             self.start_button.setEnabled(bool(self._capabilities and self._capabilities.core_sft_ready))
+            self.output_dir_input.setText(str(self._new_output_dir()))
