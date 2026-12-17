@@ -59,3 +59,16 @@ class _BlockingRunnable(QRunnable):
 
     def run(self):
         self.event.wait(2)
+
+
+def test_job_manager_prunes_old_completed_jobs():
+    manager = JobManager(QThreadPool())
+    manager._jobs = {
+        str(index): (f"job {index}", "succeeded", threading.Event())
+        for index in range(205)
+    }
+    manager._finish("204", "succeeded")
+    snapshots = manager.snapshots()
+    assert len(snapshots) == 200
+    assert snapshots[0].job_id == "5"
+    assert snapshots[-1].job_id == "204"
