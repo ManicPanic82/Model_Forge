@@ -254,7 +254,17 @@ def _load_dataset(
         if _jsonl_has_field(path, "metadata"):
             features["metadata"] = json_feature()
         kwargs["features"] = features_type(features)
-    dataset = load_dataset("json", data_files=str(path), split="train", **kwargs)
+    try:
+        dataset = load_dataset("json", data_files=str(path), split="train", **kwargs)
+    except Exception as exc:
+        cause = exc.__cause__ or exc.__context__
+        detail = (
+            f"{type(cause).__name__}: {cause}"
+            if cause is not None else f"{type(exc).__name__}: {exc}"
+        )
+        raise RuntimeError(
+            f"Could not load {label.lower()} JSONL data. {detail}"
+        ) from exc
     return validate_conversation_dataset(dataset, label)
 
 
