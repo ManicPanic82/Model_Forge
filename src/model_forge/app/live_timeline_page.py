@@ -88,7 +88,6 @@ class LiveTimelinePage(QWidget):
         layout.addWidget(intro)
         layout.addWidget(self.state)
         layout.addWidget(self.progress)
-        layout.addWidget(self.gpu_activity)
         layout.addWidget(chart_group, 2)
         layout.addWidget(events_group, 1)
 
