@@ -88,3 +88,56 @@ def test_ollama_adapter_rejects_malformed_server_responses():
     )
     with pytest.raises(RuntimeError, match="non-assistant"):
         adapter.generate([], [])
+
+
+def test_ollama_adapter_normalizes_native_tool_calls_without_ids():
+    client = FakeClient({
+        "message": {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [{
+                "function": {
+                    "name": "lookup.value",
+                    "arguments": {"key": "x"},
+                }
+            }],
+        }
+    })
+    adapter = OllamaGenerationAdapter("http://localhost:11434", "local", client=client)
+    result = adapter.generate([], [])
+    call = result["tool_calls"][0]
+    assert call["id"].startswith("ollama-")
+    assert call["type"] == "function"
+    assert call["function"] == {
+        "name": "lookup.value",
+        "arguments": {"key": "x"},
+    }
+
+
+def test_ollama_adapter_translates_normalized_history_to_native_messages():
+    client = FakeClient({"message": {"role": "assistant", "content": "Done."}})
+    adapter = OllamaGenerationAdapter("http://localhost:11434", "local", client=client)
+    messages = [
+        {"role": "user", "content": "Lookup."},
+        {"role": "assistant", "content": None, "tool_calls": [{
+            "id": "call-1",
+            "type": "function",
+            "function": {"name": "lookup.value", "arguments": {"key": "x"}},
+        }]},
+        {
+            "role": "tool",
+            "tool_call_id": "call-1",
+            "name": "lookup.value",
+            "content": "Found.",
+        },
+    ]
+    adapter.generate(messages, [])
+    sent = client.calls[0][1]["json"]["messages"]
+    assert sent[1]["tool_calls"] == [{
+        "function": {"name": "lookup.value", "arguments": {"key": "x"}}
+    }]
+    assert sent[2] == {
+        "role": "tool",
+        "tool_name": "lookup.value",
+        "content": "Found.",
+    }

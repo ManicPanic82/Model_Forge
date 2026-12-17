@@ -6,6 +6,7 @@ from copy import deepcopy
 from typing import Any
 from urllib.parse import urlparse
 import threading
+import uuid
 
 
 class OllamaGenerationAdapter:
@@ -47,6 +48,67 @@ class OllamaGenerationAdapter:
                 ) from exc
             self._client = httpx.Client(timeout=timeout_seconds)
 
+    @staticmethod
+    def _ollama_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Translate the broker's normalized messages to Ollama's native chat shape."""
+        converted: list[dict[str, Any]] = []
+        for message in messages:
+            role = message.get("role")
+            if role == "tool":
+                converted.append({
+                    "role": "tool",
+                    "tool_name": message.get("tool_name") or message.get("name"),
+                    "content": message.get("content", ""),
+                })
+                continue
+            item: dict[str, Any] = {"role": role}
+            if "content" in message:
+                item["content"] = message["content"]
+            if "images" in message:
+                item["images"] = message["images"]
+            if "thinking" in message:
+                item["thinking"] = message["thinking"]
+            calls = message.get("tool_calls")
+            if calls:
+                native_calls = []
+                for call in calls:
+                    function = call.get("function") if isinstance(call, dict) else None
+                    if not isinstance(function, dict) or not isinstance(function.get("name"), str):
+                        raise ValueError("Conversation contains a malformed normalized tool call.")
+                    native_calls.append({
+                        "function": {
+                            "name": function["name"],
+                            "arguments": function.get("arguments", {}),
+                        }
+                    })
+                item["tool_calls"] = native_calls
+            converted.append(item)
+        return converted
+
+    @staticmethod
+    def _normalise_tool_calls(tool_calls: list[Any]) -> list[dict[str, Any]]:
+        """Add stable call IDs and OpenAI-compatible envelopes to Ollama native calls."""
+        normalized = []
+        for index, call in enumerate(tool_calls):
+            if not isinstance(call, dict) or not isinstance(call.get("function"), dict):
+                raise RuntimeError(f"Ollama returned malformed tool call {index}.")
+            function = call["function"]
+            name = function.get("name")
+            if not isinstance(name, str) or not name.strip():
+                raise RuntimeError(f"Ollama tool call {index} has no function name.")
+            call_id = call.get("id")
+            if not isinstance(call_id, str) or not call_id:
+                call_id = f"ollama-{uuid.uuid4().hex}"
+            normalized.append({
+                "id": call_id,
+                "type": "function",
+                "function": {
+                    "name": name,
+                    "arguments": function.get("arguments", {}),
+                },
+            })
+        return normalized
+
     def generate(
         self,
         messages: list[dict[str, Any]],
@@ -57,7 +119,7 @@ class OllamaGenerationAdapter:
             raise InterruptedError("Ollama generation cancelled before request.")
         body: dict[str, Any] = {
             "model": self.model,
-            "messages": deepcopy(messages),
+            "messages": self._ollama_messages(messages),
             "stream": False,
             "options": deepcopy(self.options),
         }
@@ -88,7 +150,7 @@ class OllamaGenerationAdapter:
             raise RuntimeError("Ollama tool_calls response must be a list.")
         result: dict[str, Any] = {"role": "assistant", "content": content}
         if tool_calls:
-            result["tool_calls"] = tool_calls
+            result["tool_calls"] = self._normalise_tool_calls(tool_calls)
         return result
 
     def close(self) -> None:
