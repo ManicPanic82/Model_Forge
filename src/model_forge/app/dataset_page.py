@@ -5,7 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Signal, QUrl
+from PySide6.QtGui import QDesktopServices
 
 from PySide6.QtWidgets import (
     QCheckBox, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
@@ -135,6 +136,16 @@ class DatasetPage(QWidget):
         self.next_step_button = QPushButton("Open Tokenizer Studio")
         self.next_step_button.hide()
         self.next_step_button.clicked.connect(lambda: self.navigation_requested.emit("Tokenizer Studio"))
+        self.split_actions = QHBoxLayout()
+        self.split_buttons: dict[str, QPushButton] = {}
+        for split_name in ("train", "validation", "test", "invalid"):
+            split_button = QPushButton(f"Open {split_name} split")
+            split_button.setEnabled(False)
+            split_button.clicked.connect(
+                lambda checked=False, name=split_name: self._open_split_file(name)
+            )
+            self.split_buttons[split_name] = split_button
+            self.split_actions.addWidget(split_button)
         self.preview = QPlainTextEdit()
         self.preview.setReadOnly(True)
         self.preview.setPlaceholderText("Dataset preview and import results appear here.")
@@ -158,6 +169,7 @@ class DatasetPage(QWidget):
         layout.addLayout(hub_form)
         layout.addWidget(hub_import)
         layout.addWidget(self.next_step_button)
+        layout.addLayout(self.split_actions)
         layout.addWidget(QLabel("Inspection summary"))
         layout.addWidget(self.preview)
         layout.addWidget(QLabel("Detected schema"))
@@ -301,6 +313,12 @@ class DatasetPage(QWidget):
             ),
         )
 
+    def _open_split_file(self, split_name: str) -> None:
+        button = self.split_buttons.get(split_name)
+        path = button.property("split_path") if button is not None else None
+        if path:
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(path)))
+
     def _on_success(self, job_id: str, result: object) -> None:
         if isinstance(result, dict) and "split_paths" in result:
             if self._workspace:
@@ -308,13 +326,54 @@ class DatasetPage(QWidget):
             self.next_step_button.setText("Open Tokenizer Studio")
             self.next_step_button.show()
             counts = result["counts"]
-            reuse_note = "\nExisting prepared dataset reused. Source hash and preparation settings match." if result.get("reused") else ""
-            self.preview.setPlainText(
-                "Preparation complete" + reuse_note + "\nDataset: " + str(result["dataset_id"]) + "\n"
-                + "Train: " + str(counts["train"]) + " | Validation: " + str(counts["validation"]) + " | Test: " + str(counts["test"]) + "\n"
-                + "Duplicates removed: " + str(result["duplicates_removed"]) + "\nInvalid: " + str(counts["invalid"]) + "\n"
-                + "Manifest: " + str(result["manifest_path"])
-            )
+            manifest_path = Path(result["manifest_path"])
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                manifest = {}
+            total = sum(int(counts.get(name, 0)) for name in ("train", "validation", "test"))
+            split_paths = result.get("split_paths", {})
+            lines = [
+                "Preparation complete",
+                "Existing prepared dataset reused. Source hash and preparation settings match."
+                if result.get("reused") else "",
+                f"Dataset: {result['dataset_id']}",
+                f"Records: {total:,} valid | {int(counts.get('invalid', 0)):,} invalid",
+                f"Train: {int(counts['train']):,} | Validation: {int(counts['validation']):,} | Test: {int(counts['test']):,}",
+                f"Duplicates removed: {int(result['duplicates_removed']):,}",
+                f"Source records processed: {int(result.get('source_records', manifest.get('source_records', 0))):,}",
+                f"Source: {manifest.get('source_path', 'Not recorded')}",
+                f"Source SHA-256: {manifest.get('source_sha256', 'Not recorded')}",
+                f"Licence metadata: {json.dumps(manifest.get('source_license'), ensure_ascii=False) if manifest.get('source_license') is not None else 'Not supplied'}",
+                f"Split seed: {manifest.get('seed', 'Not recorded')} | Deduplication: {'enabled' if manifest.get('deduplication', {}).get('enabled') else 'disabled or not recorded'}",
+            ]
+            ratios = manifest.get("ratios", {})
+            if ratios:
+                lines.append(
+                    "Split ratios: " + " / ".join(
+                        f"{name} {float(ratios.get(name, 0)) * 100:g}%"
+                        for name in ("train", "validation", "test")
+                    )
+                )
+            split_manifest = manifest.get("splits", {})
+            for split_name in ("train", "validation", "test"):
+                split_info = split_manifest.get(split_name, {})
+                lines.append(
+                    f"{split_name.title()} SHA-256: {split_info.get('sha256', 'Not recorded')}"
+                )
+            lines.extend([
+                f"Manifest: {manifest_path}",
+                "",
+                "The training split is the input for Tokenizer Studio. Split files are available below.",
+            ])
+            self.preview.setPlainText("\n".join(line for line in lines if line))
+            invalid_info = manifest.get("invalid_file", {})
+            for split_name, button in self.split_buttons.items():
+                split_path = split_paths.get(split_name)
+                if split_path is None and split_name == "invalid" and invalid_info.get("path"):
+                    split_path = manifest_path.parent / invalid_info["path"]
+                button.setProperty("split_path", str(split_path) if split_path else "")
+                button.setEnabled(bool(split_path and Path(split_path).is_file()))
             self.navigation_requested.emit("Tokenizer Studio")
         elif hasattr(result, "manifest_path"):
             if self._workspace:

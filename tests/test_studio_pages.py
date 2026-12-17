@@ -12,20 +12,49 @@ def test_dataset_page_formats_preparation_result_with_real_line_breaks(qtbot, tm
 
     navigations = []
     page.navigation_requested.connect(navigations.append)
+    split_paths = {}
+    for name in ("train", "validation", "test", "invalid"):
+        split_path = tmp_path / f"{name}.jsonl"
+        split_path.write_text("", encoding="utf-8")
+        split_paths[name] = split_path
+    manifest_path = tmp_path / "manifest.json"
+    manifest_path.write_text(
+        __import__("json").dumps({
+            "source_path": "C:/datasets/source.jsonl",
+            "source_sha256": "source-digest",
+            "source_license": ["cc-by-sa-3.0", "gfdl"],
+            "seed": 42,
+            "deduplication": {"enabled": True},
+            "ratios": {"train": 0.8, "validation": 0.1, "test": 0.1},
+            "splits": {
+                name: {"sha256": f"{name}-digest"}
+                for name in ("train", "validation", "test")
+            },
+            "invalid_file": {"path": "invalid.jsonl"},
+        }),
+        encoding="utf-8",
+    )
     page._on_success(
         "job-1",
         {
-            "split_paths": {},
+            "split_paths": {name: split_paths[name] for name in ("train", "validation", "test")},
             "dataset_id": "prepared-sample",
             "counts": {"train": 80, "validation": 10, "test": 10, "invalid": 0},
             "duplicates_removed": 3,
-            "manifest_path": tmp_path / "manifest.json",
+            "source_records": 93,
+            "manifest_path": manifest_path,
         },
     )
 
     report = page.preview.toPlainText()
     assert "Preparation complete\nDataset: prepared-sample" in report
     assert "Train: 80 | Validation: 10 | Test: 10" in report
+    assert "Source SHA-256: source-digest" in report
+    assert "Licence metadata: [\"cc-by-sa-3.0\", \"gfdl\"]" in report
+    assert "Split ratios: train 80% / validation 10% / test 10%" in report
+    assert "Train SHA-256: train-digest" in report
+    assert "training split is the input for Tokenizer Studio" in report
+    assert all(button.isEnabled() for button in page.split_buttons.values())
     assert not page.next_step_button.isHidden()
     assert page.next_step_button.text() == "Open Tokenizer Studio"
     assert navigations == ["Tokenizer Studio"]
