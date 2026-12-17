@@ -217,6 +217,23 @@ def _load_modules(config: FineTuningConfig) -> dict[str, Any]:
     return modules
 
 
+
+def _jsonl_has_field(path: Path, field: str) -> bool:
+    """Detect an optional top-level JSONL column without materialising the dataset."""
+    marker = json.dumps(field, ensure_ascii=False)
+    with path.open("r", encoding="utf-8-sig") as handle:
+        for line in handle:
+            if marker not in line:
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(record, dict) and field in record:
+                return True
+    return False
+
+
 def _load_dataset(
     load_dataset: Callable[..., Any],
     path: Path,
@@ -226,14 +243,15 @@ def _load_dataset(
 ) -> Any:
     kwargs: dict[str, Any] = {}
     json_feature = getattr(datasets_module, "Json", None)
+    list_feature = getattr(datasets_module, "List", None)
     features_type = getattr(datasets_module, "Features", None)
-    if json_feature is not None and features_type is not None:
-        # Tool-call arguments and schemas are arbitrary nested JSON. Arrow's
-        # inferred structs otherwise reject records with different argument keys.
-        kwargs["features"] = features_type({
-            "messages": json_feature(),
-            "tools": json_feature(),
-        })
+    if json_feature is not None and list_feature is not None and features_type is not None:
+        # Message objects and function arguments are heterogeneous JSON values.
+        # Json per message avoids Arrow coercing different tool argument shapes.
+        features = {"messages": list_feature(json_feature())}
+        if _jsonl_has_field(path, "tools"):
+            features["tools"] = json_feature()
+        kwargs["features"] = features_type(features)
     dataset = load_dataset("json", data_files=str(path), split="train", **kwargs)
     return validate_conversation_dataset(dataset, label)
 
