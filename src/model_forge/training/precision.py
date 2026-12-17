@@ -77,16 +77,21 @@ def autocast_context(decision: PrecisionDecision, device: Any, *, torch_module: 
     return stack
 
 
-def create_grad_scaler(decision: PrecisionDecision, *, torch_module: Any = None):
+def create_grad_scaler(
+    decision: PrecisionDecision, device: Any = "cuda", *, torch_module: Any = None
+):
     """Create a GradScaler only for CUDA FP16, where it is required."""
     if not decision.uses_grad_scaler:
         return None
     if torch_module is None:
         import torch as torch_module
-    amp = getattr(torch_module, "amp", None)
-    if amp is not None and hasattr(amp, "GradScaler"):
-        try:
-            return amp.GradScaler("cuda")
-        except TypeError:
-            return amp.GradScaler()
-    return torch_module.cuda.amp.GradScaler()
+    # GradScaler is associated with the current CUDA device on older PyTorch
+    # APIs, so create it while the requested device is active.
+    with torch_module.cuda.device(device):
+        amp = getattr(torch_module, "amp", None)
+        if amp is not None and hasattr(amp, "GradScaler"):
+            try:
+                return amp.GradScaler("cuda")
+            except TypeError:
+                return amp.GradScaler()
+        return torch_module.cuda.amp.GradScaler()
