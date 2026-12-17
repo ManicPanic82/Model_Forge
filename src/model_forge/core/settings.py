@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import ClassVar
 
 from PySide6.QtCore import QSettings, QStandardPaths
 
@@ -32,7 +33,7 @@ class AppPaths:
 class SettingsStore:
     """Small QSettings adapter; paths are stored, not created on load."""
 
-    _KEYS = {
+    _KEYS: ClassVar[dict[str, str]] = {
         "workspace": "paths/workspace",
         "model_cache": "paths/model_cache",
         "dataset_cache": "paths/dataset_cache",

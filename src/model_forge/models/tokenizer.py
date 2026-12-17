@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -90,7 +90,7 @@ def train_bpe_tokenizer(
     with source_path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             source_hash.update(chunk)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     output_id = f"{safe_dataset_component(source_path.stem)}-tokenizer-{stamp}"
     destination = Path(output_root).expanduser().resolve() / output_id
     destination.mkdir(parents=True, exist_ok=False)
@@ -141,7 +141,7 @@ def train_bpe_tokenizer(
             "schema_version": 1,
             "dataset": str(source_path),
             "dataset_sha256": source_hash.hexdigest(),
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
             "algorithm": "byte_level_bpe",
             "requested_vocab_size": vocab_size,
             "actual_vocab_size": actual_vocab_size,

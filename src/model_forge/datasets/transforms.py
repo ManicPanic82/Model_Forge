@@ -2,7 +2,7 @@
 from __future__ import annotations
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from model_forge.datasets.importer import DatasetImportError, safe_dataset_component
@@ -66,7 +66,7 @@ def prepare_dataset(
     input_path = Path(source).expanduser().resolve()
     if not input_path.is_file() or input_path.suffix.lower() not in {".jsonl", ".ndjson"}:
         raise DatasetImportError("Preparation requires an existing JSONL or NDJSON file.")
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     output_id = f"{safe_dataset_component(input_path.stem)}-prepared-{stamp}"
     destination = Path(output_root).expanduser().resolve() / output_id
     destination.mkdir(parents=True, exist_ok=False)
@@ -141,7 +141,7 @@ def prepare_dataset(
             raise DatasetImportError("No valid training records were found; see invalid.jsonl.")
         manifest = {
             "schema_version": 1, "dataset_id": output_id, "source_path": str(input_path),
-            "created_at": datetime.now(timezone.utc).isoformat(), "seed": seed,
+            "created_at": datetime.now(UTC).isoformat(), "seed": seed,
             "source_sha256": source_digest.hexdigest(),
             "source_license": source_manifest.get("license"),
             "source_manifest": str(source_manifest_path) if source_manifest else None,

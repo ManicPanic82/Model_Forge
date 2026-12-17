@@ -6,7 +6,7 @@ import csv
 import hashlib
 import json
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Iterator
 
@@ -271,7 +271,7 @@ def import_dataset(
         raise DatasetImportError(f"Unsupported file type: {path.suffix or '(no extension)'}")
 
     digest = hashlib.sha256()
-    dataset_id = f"{safe_dataset_component(path.stem)}-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')}"
+    dataset_id = f"{safe_dataset_component(path.stem)}-{datetime.now(UTC).strftime('%Y%m%dT%H%M%S%fZ')}"
     destination = Path(output_root).expanduser().resolve() / dataset_id
     destination.mkdir(parents=True, exist_ok=False)
     output_path = destination / "records.jsonl"
@@ -296,7 +296,7 @@ def import_dataset(
             "source_path": str(path),
             "source_filename": path.name,
             "source_format": path.suffix.lower().lstrip("."),
-            "imported_at": datetime.now(timezone.utc).isoformat(),
+            "imported_at": datetime.now(UTC).isoformat(),
             "rows": rows,
             "sha256": checksum,
             "canonical_format": "jsonl",

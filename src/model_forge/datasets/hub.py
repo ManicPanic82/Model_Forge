@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -59,7 +59,7 @@ def import_hub_dataset(
         # Hub metadata is advisory; the import still records that it was not verified.
         pass
 
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     safe_id = safe_dataset_component(identifier.replace("/", "--"))
     safe_split = safe_dataset_component(split)
     dataset_id_out = f"{safe_id}-{safe_split}-{stamp}"
@@ -92,7 +92,7 @@ def import_hub_dataset(
             "source_dataset_id": identifier,
             "configuration": configuration or None,
             "split": split,
-            "imported_at": datetime.now(timezone.utc).isoformat(),
+            "imported_at": datetime.now(UTC).isoformat(),
             "rows": rows,
             "max_records": max_records or None,
             "sha256": checksum,

@@ -4,7 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -135,7 +135,7 @@ def prepare_token_stream(
             "tokenizer_sha256": manifest["tokenizer_sha256"],
             "dataset_sha256": source_hash.hexdigest(),
             "source_dataset": str(source),
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
         }
         with metadata_temporary.open("w", encoding="utf-8", newline="\n") as metadata_handle:
             json.dump(metadata, metadata_handle, indent=2)
