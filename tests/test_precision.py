@@ -1,4 +1,5 @@
 import pytest
+from contextlib import nullcontext
 
 from model_forge.training.precision import (
     PrecisionDecision,
@@ -13,6 +14,9 @@ class FakeCuda:
         self.available = available
         self.bf16 = bf16
         self.capability = capability
+
+    def device(self, device):
+        return nullcontext()
 
     def is_available(self):
         return self.available
