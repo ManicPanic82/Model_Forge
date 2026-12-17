@@ -281,9 +281,9 @@ def test_qlora_fp16_uses_bitsandbytes_cc6_gate_not_full_lora_gate(tmp_path):
         cuda=Cuda(),
         device=lambda value: SimpleNamespace(type="cuda", index=0),
     )
-    config = _config(tmp_path)
-    config.method = "qlora"
-    config.precision = "fp16"
+    from dataclasses import replace
+
+    config = replace(_config(tmp_path), method="qlora", precision="fp16")
 
     capability, device = _selected_device(config, torch)
 
@@ -310,8 +310,9 @@ def test_full_lora_fp16_still_requires_compute_capability_seven(tmp_path):
         cuda=Cuda(),
         device=lambda value: SimpleNamespace(type="cuda", index=0),
     )
-    config = _config(tmp_path)
-    config.precision = "fp16"
+    from dataclasses import replace
+
+    config = replace(_config(tmp_path), precision="fp16")
 
     try:
         _selected_device(config, torch)
