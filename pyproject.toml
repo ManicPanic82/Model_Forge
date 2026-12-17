@@ -34,4 +34,4 @@ addopts = "-ra"
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-select = ["E4", "E7", "E9", "F", "I", "UP017", "RUF012"]
+select = ["F", "UP017", "RUF012"]

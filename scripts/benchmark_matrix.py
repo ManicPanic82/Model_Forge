@@ -169,9 +169,7 @@ def _run_once(
             "gpu_utilisation_samples": sampler.samples,
         }
     finally:
-        del tokens, optimiser, model
-        if scaler is not None:
-            del scaler
+        # Function-local tensors and modules are released when this run returns.
         gc.collect()
         torch.cuda.empty_cache()
 
