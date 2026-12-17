@@ -443,3 +443,27 @@ def test_tokenizer_training_rejects_workspace_validation_split(qtbot, tmp_path, 
     assert not submitted
     assert messages
     assert "training split" in messages[0][2].lower()
+
+
+
+def test_tokenizer_page_resumes_on_pending_validation_split(qtbot, tmp_path):
+    from PySide6.QtCore import QSettings
+
+    workspace = WorkspaceState(QSettings(str(tmp_path / "resume-validation.ini"), QSettings.Format.IniFormat))
+    train = tmp_path / "train.jsonl"
+    validation = tmp_path / "validation.jsonl"
+    manifest = tmp_path / "manifest.json"
+    train_stream = tmp_path / "train.bin"
+    for path in (train, validation, manifest, train_stream):
+        path.touch()
+    workspace.set_prepared_dataset({
+        "manifest_path": manifest,
+        "split_paths": {"train": train, "validation": validation},
+    })
+    workspace.set_token_stream(train, {"token_stream": train_stream})
+
+    page = TokenizerPage(JobManager(QThreadPool()), workspace=workspace)
+    qtbot.addWidget(page)
+
+    assert page.source.text() == str(validation.resolve())
+    assert page.use_validation_button.isEnabled()
