@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from PySide6.QtCore import Signal
+
 from PySide6.QtWidgets import (
     QCheckBox, QDoubleSpinBox, QFileDialog, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMessageBox,
     QPushButton, QPlainTextEdit, QScrollArea, QSpinBox, QVBoxLayout, QWidget,
@@ -20,6 +22,8 @@ from model_forge.datasets.transforms import prepare_dataset
 
 
 class DatasetPage(QWidget):
+    navigation_requested = Signal(str)
+
     def __init__(self, jobs: JobManager, settings: SettingsStore | None = None, workspace: WorkspaceState | None = None) -> None:
         super().__init__()
         self._jobs = jobs
@@ -110,6 +114,9 @@ class DatasetPage(QWidget):
         hub_import = QPushButton("Stream and import from Hub")
         hub_import.clicked.connect(self.start_hub_import)
 
+        self.next_step_button = QPushButton("Open Tokenizer Studio")
+        self.next_step_button.hide()
+        self.next_step_button.clicked.connect(lambda: self.navigation_requested.emit("Tokenizer Studio"))
         self.preview = QPlainTextEdit()
         self.preview.setReadOnly(True)
         self.preview.setPlaceholderText("Dataset preview and import results appear here.")
@@ -132,6 +139,7 @@ class DatasetPage(QWidget):
         layout.addWidget(QLabel("Hugging Face Hub"))
         layout.addLayout(hub_form)
         layout.addWidget(hub_import)
+        layout.addWidget(self.next_step_button)
         layout.addWidget(QLabel("Inspection summary"))
         layout.addWidget(self.preview)
         layout.addWidget(QLabel("Detected schema"))
@@ -280,6 +288,8 @@ class DatasetPage(QWidget):
         if isinstance(result, dict) and "split_paths" in result:
             if self._workspace:
                 self._workspace.set_prepared_dataset(result)
+            self.next_step_button.setText("Open Tokenizer Studio")
+            self.next_step_button.show()
             counts = result["counts"]
             self.preview.setPlainText(
                 "Preparation complete\nDataset: " + str(result["dataset_id"]) + "\n"
@@ -290,6 +300,7 @@ class DatasetPage(QWidget):
         elif hasattr(result, "manifest_path"):
             if self._workspace:
                 self._workspace.set_dataset_import(result.output_path)
+            self.next_step_button.hide()
             self.path_edit.setText(str(result.output_path))
             self.preview.setPlainText(
                 f"Import complete\nDataset: {result.dataset_id}\nRows: {result.rows_written:,}\n"
