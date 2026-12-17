@@ -412,13 +412,14 @@ class ToolBroker:
             encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False)
         except (TypeError, ValueError) as exc:
             return reject(f"Tool returned a non-JSON result: {exc}", "failed")
-        if len(encoded) > spec.max_output_chars:
-            payload = {
-                "truncated": True,
-                "preview": encoded[: max(0, spec.max_output_chars - 128)],
-                "original_characters": len(encoded),
-            }
         safe_output = _redact(payload)
+        safe_encoded = json.dumps(safe_output, ensure_ascii=False, allow_nan=False)
+        if len(safe_encoded) > spec.max_output_chars:
+            safe_output = {
+                "truncated": True,
+                "preview": safe_encoded[: max(0, spec.max_output_chars - 128)],
+                "original_characters": len(safe_encoded),
+            }
         try:
             self._audit({
                 "audit_id": audit_id,

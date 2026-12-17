@@ -140,6 +140,7 @@ def test_tool_broker_bounds_and_redacts_audit_output(tmp_path):
     )
     assert result.status == "completed"
     assert result.output["truncated"] is True
+    assert "do-not-log" not in json.dumps(result.output)
     audit = (tmp_path / "audit" / "tools.jsonl").read_text(encoding="utf-8")
     assert "do-not-log" not in audit
     assert "abcdefghijklmnopqrstuvwxyz" not in audit
