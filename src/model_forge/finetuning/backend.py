@@ -217,8 +217,24 @@ def _load_modules(config: FineTuningConfig) -> dict[str, Any]:
     return modules
 
 
-def _load_dataset(load_dataset: Callable[..., Any], path: Path, label: str) -> Any:
-    dataset = load_dataset("json", data_files=str(path), split="train")
+def _load_dataset(
+    load_dataset: Callable[..., Any],
+    path: Path,
+    label: str,
+    *,
+    datasets_module: Any = None,
+) -> Any:
+    kwargs: dict[str, Any] = {}
+    json_feature = getattr(datasets_module, "Json", None)
+    features_type = getattr(datasets_module, "Features", None)
+    if json_feature is not None and features_type is not None:
+        # Tool-call arguments and schemas are arbitrary nested JSON. Arrow's
+        # inferred structs otherwise reject records with different argument keys.
+        kwargs["features"] = features_type({
+            "messages": json_feature(),
+            "tools": json_feature(),
+        })
+    dataset = load_dataset("json", data_files=str(path), split="train", **kwargs)
     return validate_conversation_dataset(dataset, label)
 
 
@@ -374,6 +390,7 @@ def run_sft(
             modules["datasets"].load_dataset,
             Path(config.train_dataset).expanduser().resolve(),
             "Training",
+            datasets_module=modules["datasets"],
         )
         eval_dataset = None
         if config.validation_dataset is not None:
@@ -382,6 +399,7 @@ def run_sft(
                 modules["datasets"].load_dataset,
                 Path(config.validation_dataset).expanduser().resolve(),
                 "Validation",
+                datasets_module=modules["datasets"],
             )
         _check_cancel(cancel_event)
 
