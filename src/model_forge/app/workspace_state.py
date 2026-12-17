@@ -16,7 +16,7 @@ class WorkspaceState(QObject):
         "dataset_path", "train_split_path", "validation_split_path", "test_split_path",
         "tokenizer_path", "tokenizer_manifest_path", "config_path",
         "train_token_stream_path", "validation_token_stream_path", "test_token_stream_path",
-        "last_run_path",
+        "last_run_path", "fine_tuning_run_path", "adapter_path", "fine_tuning_manifest_path",
     )
 
     def __init__(self, settings: QSettings | None = None) -> None:
@@ -56,6 +56,7 @@ class WorkspaceState(QObject):
             tokenizer_path="", tokenizer_manifest_path="", config_path="",
             train_token_stream_path="", validation_token_stream_path="", test_token_stream_path="",
             last_run_path="",
+            fine_tuning_run_path="", adapter_path="", fine_tuning_manifest_path="",
         )
 
     def set_prepared_dataset(self, result: dict[str, Any]) -> None:
@@ -69,6 +70,7 @@ class WorkspaceState(QObject):
         if dataset_changed:
             invalidated.update(
                 tokenizer_path="", tokenizer_manifest_path="", config_path="",
+                fine_tuning_run_path="", adapter_path="", fine_tuning_manifest_path="",
             )
         self._set(
             dataset_path=manifest_path,
@@ -105,6 +107,13 @@ class WorkspaceState(QObject):
 
     def set_last_run(self, run_path: Any) -> None:
         self._set(last_run_path=run_path)
+
+    def set_finetuning_run(self, result: dict[str, Any]) -> None:
+        self._set(
+            fine_tuning_run_path=result.get("run_dir", ""),
+            adapter_path=result.get("adapter_dir", ""),
+            fine_tuning_manifest_path=result.get("manifest_path", ""),
+        )
 
     def has(self, key: str) -> bool:
         value = getattr(self, key, "")
