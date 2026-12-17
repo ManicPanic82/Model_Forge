@@ -31,12 +31,19 @@ from model_forge.core.settings import SettingsStore
 class RegistryPage(QWidget):
     """Browse, register and inspect local model-development artifacts."""
 
-    def __init__(self, jobs: JobManager) -> None:
+    def __init__(
+        self,
+        jobs: JobManager,
+        *,
+        registry: ArtifactRegistry | None = None,
+    ) -> None:
         super().__init__()
         self._jobs = jobs
         self._job_id: str | None = None
-        paths = SettingsStore().load_paths()
-        self._registry = ArtifactRegistry(paths.workspace / "registry.sqlite3")
+        if registry is None:
+            paths = SettingsStore().load_paths()
+            registry = ArtifactRegistry(paths.workspace / "registry.sqlite3")
+        self._registry = registry
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
