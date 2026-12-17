@@ -1,7 +1,7 @@
 """Tokenizer Studio for training a vocabulary from a prepared training split."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from PySide6.QtWidgets import (
@@ -106,7 +106,7 @@ class TokenizerPage(QWidget):
             return
         output_root = self._settings.load_paths().outputs / "token_streams"
         output_root.mkdir(parents=True, exist_ok=True)
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
         output_path = output_root / f"{Path(source).stem}-tokens-{stamp}.bin"
         self.report.setPlainText("Token stream preparation queued in the background.")
         self._stream_job_id = self._jobs.submit(
