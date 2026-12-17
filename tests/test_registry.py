@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -12,6 +13,7 @@ def test_hash_artifact_is_deterministic_for_files_and_directories(tmp_path):
     file_path = tmp_path / "weights.bin"
     file_path.write_bytes(b"model-weights")
     first = hash_artifact(file_path)
+    assert first == hashlib.sha256(b"model-weights").hexdigest()
     assert first == hash_artifact(file_path)
 
     directory = tmp_path / "model"

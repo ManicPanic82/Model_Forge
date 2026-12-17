@@ -75,7 +75,11 @@ def hash_artifact(path: str | Path, cancel_event: threading.Event | None = None)
                 digest.update(chunk)
 
     if target.is_file():
-        update_file(target, target.name)
+        with target.open("rb") as handle:
+            while chunk := handle.read(1024 * 1024):
+                if cancel_event is not None and cancel_event.is_set():
+                    raise InterruptedError("Artifact hashing cancelled.")
+                digest.update(chunk)
     elif target.is_dir():
         files = sorted(target.rglob("*"), key=lambda item: item.relative_to(target).as_posix())
         for file_path in files:
@@ -288,12 +292,17 @@ class ArtifactRegistry:
             raise KeyError(f"Unknown artifact ID: {artifact_id}")
         dataset = report.get("dataset", {})
         results = report.get("results", {})
+        if not isinstance(dataset, dict) or not isinstance(results, dict):
+            raise ValueError("Evaluation report dataset and results sections must be objects.")
+        metrics = results.get("aggregate", {})
+        if not isinstance(metrics, dict):
+            raise ValueError("Evaluation report aggregate metrics must be an object.")
         record = EvaluationRecord(
             evaluation_id=uuid.uuid4().hex,
             artifact_id=artifact_id,
             report_path=str(path),
             dataset_sha256=dataset.get("source_sha256"),
-            metrics=results.get("aggregate", {}),
+            metrics=metrics,
             created_at=datetime.now(UTC).isoformat(),
         )
         metrics_json = json.dumps(record.metrics, ensure_ascii=False, sort_keys=True, allow_nan=False)
