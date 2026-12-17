@@ -239,7 +239,7 @@ def train_scratch_model(
             retained_path = metrics_path.with_name(metrics_path.name + ".tmp")
             try:
                 with metrics_path.open("r", encoding="utf-8") as source_handle, retained_path.open(
-                    "w", encoding="utf-8", newline="\\n"
+                    "w", encoding="utf-8", newline="\n"
                 ) as retained_handle:
                     for line in source_handle:
                         try:
@@ -247,7 +247,7 @@ def train_scratch_model(
                         except json.JSONDecodeError:
                             continue
                         if int(metric.get("step", 0)) <= start_step:
-                            retained_handle.write(json.dumps(metric, sort_keys=True) + "\\n")
+                            retained_handle.write(json.dumps(metric, sort_keys=True) + "\n")
                     retained_handle.flush()
                 os.replace(retained_path, metrics_path)
             finally:
