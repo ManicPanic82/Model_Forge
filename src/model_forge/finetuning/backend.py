@@ -251,6 +251,8 @@ def _load_dataset(
         features = {"messages": list_feature(json_feature())}
         if _jsonl_has_field(path, "tools"):
             features["tools"] = list_feature(json_feature())
+        if _jsonl_has_field(path, "metadata"):
+            features["metadata"] = json_feature()
         kwargs["features"] = features_type(features)
     dataset = load_dataset("json", data_files=str(path), split="train", **kwargs)
     return validate_conversation_dataset(dataset, label)
