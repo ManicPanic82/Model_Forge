@@ -297,7 +297,11 @@ class TrainingPage(QWidget):
         self._jobs.job_succeeded.connect(self._on_success)
         self._jobs.job_failed.connect(self._on_failure)
         self._jobs.job_cancelled.connect(self._on_cancelled)
-        self._workspace_autofill = {}
+        self._workspace_autofill = {
+            "config_path": self.config_path.text(),
+            "token_path": self.token_path.text(),
+            "validation_path": self.validation_path.text(),
+        }
         if self._workspace:
             self._workspace.changed.connect(self._sync_workspace_artifacts)
             self._sync_workspace_artifacts()
