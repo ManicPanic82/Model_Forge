@@ -10,6 +10,8 @@ def test_dataset_page_formats_preparation_result_with_real_line_breaks(qtbot, tm
     page = DatasetPage(JobManager(QThreadPool()))
     qtbot.addWidget(page)
 
+    navigations = []
+    page.navigation_requested.connect(navigations.append)
     page._on_success(
         "job-1",
         {
@@ -26,6 +28,7 @@ def test_dataset_page_formats_preparation_result_with_real_line_breaks(qtbot, tm
     assert "Train: 80 | Validation: 10 | Test: 10" in report
     assert not page.next_step_button.isHidden()
     assert page.next_step_button.text() == "Open Tokenizer Studio"
+    assert navigations == ["Tokenizer Studio"]
     assert "\\n" not in report
 
 
@@ -43,6 +46,8 @@ def test_tokenizer_page_displays_tokenizer_completion(qtbot):
     page = TokenizerPage(JobManager(QThreadPool()))
     qtbot.addWidget(page)
     page._tokenizer_job_id = "tokenizer-job"
+    navigations = []
+    page.navigation_requested.connect(navigations.append)
 
     page._on_success(
         "tokenizer-job",
@@ -59,6 +64,7 @@ def test_tokenizer_page_displays_tokenizer_completion(qtbot):
     assert "C:/tokenizer/tokenizer.json" in report
     assert not page.next_step_button.isHidden()
     assert page.next_step_button.text() == "Open Architecture Studio"
+    assert navigations == ["Architecture Studio"]
 
 
 
@@ -174,3 +180,23 @@ def test_dataset_inspection_populates_schema_and_sample_tables(qtbot, tmp_path):
     assert page.sample_table.item(0, 0).text() == "hello"
     assert page.sample_table.item(0, 1).text() == "world"
     assert "Format: CSV" in page.preview.toPlainText()
+
+
+def test_architecture_save_advances_to_tokenizer_studio(qtbot, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+
+    page = ArchitecturePage()
+    qtbot.addWidget(page)
+    navigations = []
+    page.navigation_requested.connect(navigations.append)
+    target = tmp_path / "config.json"
+    monkeypatch.setattr(
+        QFileDialog, "getSaveFileName",
+        lambda *args, **kwargs: (str(target), "JSON (*.json)"),
+    )
+    monkeypatch.setattr(QMessageBox, "information", lambda *args, **kwargs: None)
+
+    page.save_config()
+
+    assert target.is_file()
+    assert navigations == ["Tokenizer Studio"]
