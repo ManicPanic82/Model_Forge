@@ -19,12 +19,26 @@ from model_forge.models.config import ModelConfig
 from model_forge.models.token_stream import load_tokenizer_manifest
 
 
-def _sha256(path: Path) -> str:
+def _check_cancel(cancel_event: Any) -> None:
+    if cancel_event is not None and cancel_event.is_set():
+        raise InterruptedError("Checkpoint bundle export cancelled.")
+
+
+def _sha256(path: Path, cancel_event: Any = None) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         while chunk := handle.read(1024 * 1024):
+            _check_cancel(cancel_event)
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _copy_file(source: Path, destination: Path, cancel_event: Any = None) -> None:
+    with source.open("rb") as source_handle, destination.open("wb") as destination_handle:
+        while chunk := source_handle.read(1024 * 1024):
+            _check_cancel(cancel_event)
+            destination_handle.write(chunk)
+    shutil.copystat(source, destination)
 
 
 def create_checkpoint_bundle(
@@ -80,16 +94,13 @@ def create_checkpoint_bundle(
         raise FileExistsError(f"Bundle destination already exists: {destination}")
     temporary = Path(tempfile.mkdtemp(prefix=f".{slug}-", dir=root))
     try:
-        if cancel_event is not None and cancel_event.is_set():
-            raise InterruptedError("Checkpoint bundle export cancelled.")
-        shutil.copy2(checkpoint, temporary / "checkpoint.pt")
-        shutil.copy2(config_file, temporary / "config.json")
+        _check_cancel(cancel_event)
+        _copy_file(checkpoint, temporary / "checkpoint.pt", cancel_event)
+        _copy_file(config_file, temporary / "config.json", cancel_event)
         tokenizer_target = temporary / "tokenizer"
         tokenizer_target.mkdir()
         for source in tokenizer_files:
-            if cancel_event is not None and cancel_event.is_set():
-                raise InterruptedError("Checkpoint bundle export cancelled.")
-            shutil.copy2(source, tokenizer_target / source.name)
+            _copy_file(source, tokenizer_target / source.name, cancel_event)
         if progress is not None:
             progress(70, "Writing bundle provenance and model card...")
         files = sorted(
@@ -112,7 +123,7 @@ def create_checkpoint_bundle(
             },
             "files": {
                 path.relative_to(temporary).as_posix(): {
-                    "sha256": _sha256(path),
+                    "sha256": _sha256(path, cancel_event),
                     "size_bytes": path.stat().st_size,
                 }
                 for path in files
@@ -145,8 +156,7 @@ def create_checkpoint_bundle(
             "Review the original dataset and model licenses separately before redistribution.\n"
         )
         (temporary / "README.md").write_text(model_card, encoding="utf-8")
-        if cancel_event is not None and cancel_event.is_set():
-            raise InterruptedError("Checkpoint bundle export cancelled.")
+        _check_cancel(cancel_event)
         temporary.rename(destination)
     except Exception:
         shutil.rmtree(temporary, ignore_errors=True)
