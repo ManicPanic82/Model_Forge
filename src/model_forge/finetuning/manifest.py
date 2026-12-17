@@ -161,7 +161,11 @@ def build_finetuning_manifest(
             "kind": "local",
             "revision": None,
             "fingerprint": fingerprint_local_model(
-                base_path, cancel_event=cancel_event, progress=progress
+                base_path,
+                cancel_event=cancel_event,
+                progress=progress,
+                progress_start=50 if config.validation_dataset is not None else 30,
+                progress_span=50 if config.validation_dataset is not None else 70,
             ),
         }
     else:
