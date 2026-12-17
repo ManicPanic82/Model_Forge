@@ -56,6 +56,8 @@ class MainWindow(QMainWindow):
         tabs.addTab(self._placeholder_page(
             "Export Centre", "Package Hugging Face models and validated GGUF/Ollama exports."
         ), "Export")
+        for index in (2, 3, 4):
+            tabs.widget(index).navigation_requested.connect(self._navigate_to_tab)
 
         self.workspace.changed.connect(lambda: self._refresh_dashboard(tabs))
         tabs.currentChanged.connect(lambda _index: self._refresh_dashboard(tabs))
@@ -148,6 +150,12 @@ class MainWindow(QMainWindow):
 
     def open_next_step(self) -> None:
         self.tabs.setCurrentIndex(self._next_tab)
+
+    def _navigate_to_tab(self, title: str) -> None:
+        for index in range(self.tabs.count()):
+            if self.tabs.tabText(index) == title:
+                self.tabs.setCurrentIndex(index)
+                return
 
     @staticmethod
     def _placeholder_page(title: str, description: str) -> QWidget:
