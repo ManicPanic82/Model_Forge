@@ -130,7 +130,7 @@ def load_forge_bundle(
     except ImportError as exc:
         raise ImportError(
             "Loading a Forge tokenizer requires the optional tokenizer extra. "
-            "Install it with: python -m pip install -e ".[tokenizer]"."
+            'Install it with: python -m pip install -e ".[tokenizer]".'
         ) from exc
     tokenizer = Tokenizer.from_file(str(root / "tokenizer" / "tokenizer.json"))
     if tokenizer.get_vocab_size() != config.vocab_size:
