@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sys
 from datetime import datetime, timezone
 from dataclasses import replace
 from pathlib import Path
@@ -91,6 +92,10 @@ def prepare_token_stream(
     destination = Path(output_path).expanduser().resolve()
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(destination.name + ".tmp")
+    metadata_path = destination.with_suffix(destination.suffix + ".json")
+    metadata_temporary = metadata_path.with_name(metadata_path.name + ".tmp")
+    if destination.exists() or metadata_path.exists():
+        raise FileExistsError(f"Token stream output already exists: {destination}")
     count = 0
     source_hash = hashlib.sha256()
     try:
@@ -120,11 +125,11 @@ def prepare_token_stream(
             output.flush()
         if count < 2:
             raise ValueError("Training split produced fewer than two tokens.")
-        temporary.replace(destination)
         metadata = {
             "schema_version": 1,
             "token_stream": destination.name,
             "token_dtype": "int32",
+            "byte_order": sys.byteorder,
             "token_count": count,
             "vocab_size": vocab_size,
             "tokenizer_sha256": manifest["tokenizer_sha256"],
@@ -132,8 +137,11 @@ def prepare_token_stream(
             "source_dataset": str(source),
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
-        metadata_path = destination.with_suffix(destination.suffix + ".json")
-        metadata_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
+        with metadata_temporary.open("w", encoding="utf-8", newline="\n") as metadata_handle:
+            json.dump(metadata, metadata_handle, indent=2)
+            metadata_handle.flush()
+        temporary.replace(destination)
+        metadata_temporary.replace(metadata_path)
         if progress is not None:
             progress(100, f"Token stream ready: {count:,} tokens")
         return {
@@ -144,7 +152,9 @@ def prepare_token_stream(
         }
     except Exception:
         temporary.unlink(missing_ok=True)
-        destination.unlink(missing_ok=True)
+        metadata_temporary.unlink(missing_ok=True)
+        if destination.exists() and not metadata_path.exists():
+            destination.unlink(missing_ok=True)
         raise
 
 
@@ -157,6 +167,8 @@ def load_token_stream(token_stream: str | Path):
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     if metadata.get("token_dtype") != "int32":
         raise ValueError("Unsupported token stream dtype; expected int32.")
+    if metadata.get("byte_order", sys.byteorder) != sys.byteorder:
+        raise ValueError("Token stream byte order differs from this system.")
     count = metadata.get("token_count")
     if not isinstance(count, int) or count < 2:
         raise ValueError("Token stream metadata has an invalid token_count.")
