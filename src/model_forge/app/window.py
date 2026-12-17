@@ -1,9 +1,11 @@
-"""Main desktop window and initial navigation shell."""
-
+"""Main desktop window and guided workflow navigation."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QMainWindow, QTabWidget, QVBoxLayout, QWidget
+from pathlib import Path
+
+from PySide6.QtWidgets import (
+    QLabel, QMainWindow, QPushButton, QTabWidget, QVBoxLayout, QWidget,
+)
 
 from model_forge import __version__
 from model_forge.app.architecture_page import ArchitecturePage
@@ -15,11 +17,12 @@ from model_forge.app.settings_page import SettingsPage
 from model_forge.app.tokenizer_page import TokenizerPage
 from model_forge.app.training_page import TrainingPage
 from model_forge.app.training_advisor_page import TrainingAdvisorPage
+from model_forge.app.workspace_state import WorkspaceState
 from model_forge.core.jobs import JobManager
 
 
 class MainWindow(QMainWindow):
-    """Minimal, responsive shell for the Model Forge workflow."""
+    """Main shell with shared workspace state and a live workflow stepper."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -28,43 +31,44 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(900, 600)
 
         self.job_manager = JobManager(parent=self)
+        self.workspace = WorkspaceState(self)
         tabs = QTabWidget()
         tabs.setDocumentMode(True)
-        tabs.addTab(self._dashboard_page(), "Dashboard")
+        self.tabs = tabs
+        self.dashboard = self._dashboard_page(tabs)
+        tabs.addTab(self.dashboard, "Dashboard")
         tabs.addTab(HardwarePage(), "Hardware")
-        tabs.addTab(ArchitecturePage(), "Architecture Studio")
-        tabs.addTab(DatasetPage(self.job_manager), "Dataset Studio")
-        tabs.addTab(TokenizerPage(self.job_manager), "Tokenizer Studio")
+        tabs.addTab(ArchitecturePage(self.workspace), "Architecture Studio")
+        tabs.addTab(DatasetPage(self.job_manager, workspace=self.workspace), "Dataset Studio")
+        tabs.addTab(TokenizerPage(self.job_manager, workspace=self.workspace), "Tokenizer Studio")
         tabs.addTab(JobsPage(self.job_manager), "Jobs")
-        training_page = TrainingPage(self.job_manager)
+        training_page = TrainingPage(self.job_manager, self.workspace)
         advisor_page = TrainingAdvisorPage()
         advisor_page.recommendation_ready.connect(training_page.apply_recommendation)
         tabs.addTab(training_page, "Training Studio")
         tabs.addTab(advisor_page, "Training Advisor")
         tabs.addTab(LiveTimelinePage(self.job_manager), "Live Timeline")
         tabs.addTab(self._placeholder_page(
-            "Evaluation Lab",
-            "Measure instruction following, tool use and regressions.",
+            "Evaluation Lab", "Measure instruction following, tool use and regressions."
         ), "Evaluation")
         tabs.addTab(self._placeholder_page(
-            "Model Registry",
-            "Track model lineage, adapters, checkpoints and releases.",
+            "Model Registry", "Track model lineage, adapters, checkpoints and releases."
         ), "Registry")
         tabs.addTab(SettingsPage(), "Settings")
         tabs.addTab(self._placeholder_page(
-            "Export Centre",
-            "Package Hugging Face models and validated GGUF/Ollama exports.",
+            "Export Centre", "Package Hugging Face models and validated GGUF/Ollama exports."
         ), "Export")
 
+        self.workspace.changed.connect(self.dashboard.refresh)
+        tabs.currentChanged.connect(lambda _index: self.dashboard.refresh())
         self.setCentralWidget(tabs)
-        self.statusBar().showMessage(f"Model Forge {__version__} | Foundation build")
+        self.statusBar().showMessage(f"Model Forge {__version__} | Local model-development workspace")
 
-    @staticmethod
-    def _dashboard_page() -> QWidget:
+    def _dashboard_page(self, tabs: QTabWidget) -> QWidget:
         page = QWidget()
         layout = QVBoxLayout(page)
         layout.setContentsMargins(32, 28, 32, 28)
-        layout.setSpacing(14)
+        layout.setSpacing(12)
 
         heading = QLabel("Build models. Understand every step.")
         heading.setObjectName("dashboardHeading")
@@ -72,37 +76,82 @@ class MainWindow(QMainWindow):
         layout.addWidget(heading)
 
         intro = QLabel(
-            "Your local model-development workspace. Start with a scratch model, "
-            "prepare a dataset, or fine-tune a pretrained assistant."
+            "Your model-development workflow, connected. Model Forge tracks the artifacts "
+            "you create and points to the next step. Files remain in your configured workspace."
         )
         intro.setWordWrap(True)
-        intro.setMaximumWidth(760)
+        intro.setMaximumWidth(820)
         layout.addWidget(intro)
 
-        section = QLabel("Development status")
-        section.setStyleSheet("font-size: 17px; font-weight: 600; margin-top: 18px;")
+        section = QLabel("Your workflow")
+        section.setStyleSheet("font-size: 17px; font-weight: 600; margin-top: 12px;")
         layout.addWidget(section)
 
-        status = QLabel(
-            "Scratch-training workflow is now connected\n"
-            "• Prepare datasets, train a tokenizer and synchronise model vocabulary.\n"
-            "• Launch scratch training with validation, cancellation and checkpoint resume.\n"
-            "• Follow real training and validation loss in Live Timeline.\n"
-            "• PyTorch and fine-tuning dependencies remain optional; nothing downloads automatically."
-        )
-        status.setWordWrap(True)
-        status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        status.setStyleSheet(
-            "QLabel { padding: 18px; border: 1px solid palette(mid); "
-            "border-radius: 8px; line-height: 1.5; }"
-        )
-        layout.addWidget(status)
-        layout.addStretch(1)
+        self.workflow_rows: list[tuple[QLabel, str, str]] = []
+        steps = [
+            ("Dataset prepared", "train_split_path", "Dataset Studio"),
+            ("Tokenizer trained", "tokenizer_path", "Tokenizer Studio"),
+            ("Architecture configured", "config_path", "Architecture Studio"),
+            ("Training token stream ready", "train_token_stream_path", "Tokenizer Studio"),
+            ("Model training completed", "last_run_path", "Training Studio"),
+        ]
+        for label, key, _target in steps:
+            row = QLabel()
+            row.setTextInteractionFlags(row.textInteractionFlags())
+            row.setStyleSheet(
+                "QLabel { padding: 10px 12px; border: 1px solid palette(mid); "
+                "border-radius: 6px; }"
+            )
+            layout.addWidget(row)
+            self.workflow_rows.append((row, key, label))
+
+        self.validation_note = QLabel("Validation token stream: optional, but recommended.")
+        self.validation_note.setStyleSheet("color: palette(mid);")
+        layout.addWidget(self.validation_note)
+
+        self.next_button = QPushButton("Next step")
+        self.next_button.setMinimumHeight(38)
+        self.next_button.clicked.connect(self.open_next_step)
+        layout.addWidget(self.next_button)
 
         footer = QLabel("Local-first • Reproducible • Small-GPU aware")
-        footer.setStyleSheet("color: palette(mid);")
+        footer.setStyleSheet("color: palette(mid); margin-top: 12px;")
         layout.addWidget(footer)
+        layout.addStretch(1)
+        self.refresh = lambda: self._refresh_dashboard(tabs)
+        self._refresh_dashboard(tabs)
         return page
+
+    def _refresh_dashboard(self, tabs: QTabWidget) -> None:
+        for row, key, label in self.workflow_rows:
+            ready = self.workspace.has(key)
+            row.setText(f"{'✔' if ready else '○'}   {label}")
+        if not self.workspace.has("train_split_path"):
+            self._next_tab = 3
+            self.next_button.setText("Next step: Prepare a dataset")
+        elif not self.workspace.has("tokenizer_path"):
+            self._next_tab = 4
+            self.next_button.setText("Next step: Train a tokenizer")
+        elif not self.workspace.has("config_path"):
+            self._next_tab = 2
+            self.next_button.setText("Next step: Configure architecture")
+        elif not self.workspace.has("train_token_stream_path"):
+            self._next_tab = 4
+            self.next_button.setText("Next step: Prepare token streams")
+        elif not self.workspace.has("last_run_path"):
+            self._next_tab = 6
+            self.next_button.setText("Next step: Train your model")
+        else:
+            self._next_tab = 9
+            self.next_button.setText("Next step: Evaluate your model")
+        validation = self.workspace.has("validation_token_stream_path")
+        self.validation_note.setText(
+            "✔ Validation token stream ready." if validation
+            else "○ Validation token stream: optional, but recommended."
+        )
+
+    def open_next_step(self) -> None:
+        self.tabs.setCurrentIndex(self._next_tab)
 
     @staticmethod
     def _placeholder_page(title: str, description: str) -> QWidget:
