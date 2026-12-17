@@ -42,15 +42,17 @@ class LossChart(QWidget):
             if value is not None and math.isfinite(float(value))
         ]
         if len(training_pairs) > self.max_points:
+            last_pair = training_pairs[-1]
             stride = math.ceil(len(training_pairs) / self.max_points)
             training_pairs = training_pairs[::stride]
-            if training_pairs[-1][0] != raw_training_steps[-1]:
-                training_pairs.append((int(raw_training_steps[-1]), float(training[-1])))
+            if training_pairs[-1] != last_pair:
+                training_pairs.append(last_pair)
         if len(validation_pairs) > self.max_points:
+            last_pair = validation_pairs[-1]
             stride = math.ceil(len(validation_pairs) / self.max_points)
             validation_pairs = validation_pairs[::stride]
-            if validation_pairs[-1][0] != raw_validation_steps[-1]:
-                validation_pairs.append((int(raw_validation_steps[-1]), float(raw_validation[-1])))
+            if validation_pairs[-1] != last_pair:
+                validation_pairs.append(last_pair)
         self.training_steps = [step for step, _ in training_pairs]
         self.training = [value for _, value in training_pairs]
         self.validation_steps = [step for step, _ in validation_pairs]
