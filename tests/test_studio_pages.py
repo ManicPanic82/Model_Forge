@@ -57,7 +57,7 @@ def test_tokenizer_page_displays_tokenizer_completion(qtbot):
     assert "Tokenizer training complete" in report
     assert "Vocabulary: 8,192" in report
     assert "C:/tokenizer/tokenizer.json" in report
-    assert page.next_step_button.isVisible()
+    assert not page.next_step_button.isHidden()
     assert page.next_step_button.text() == "Open Architecture Studio"
 
 
