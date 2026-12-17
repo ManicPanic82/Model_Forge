@@ -229,23 +229,18 @@ class TokenizerPage(QWidget):
                 self._workspace.set_token_stream(source_path, result)
             self._stream_job_id = None
             self._stream_source_path = None
-            if (self._workspace and self._workspace.has("train_split_path")
-                    and Path(source_path).resolve() == Path(self._workspace.train_split_path).resolve()
-                    and self._workspace.has("validation_split_path")
-                    and not self._workspace.has("validation_token_stream_path")):
+            if self._workspace and self._workspace.has("validation_split_path") and not self._workspace.has("validation_token_stream_path"):
                 self.use_workspace_split("validation")
                 self.next_step_button.setText("Prepare validation token stream")
                 self.next_step_button.setProperty("target_tab", "Tokenizer Studio")
                 self.next_step_button.show()
                 self.report.setPlainText(
-                    f"Training token stream ready\nTokens: {result['token_count']:,}\n"
+                    f"Token stream ready\nTokens: {result['token_count']:,}\n"
                     f"Vocabulary: {result['vocab_size']:,}\nStream: {result['token_stream']}\n"
                     "Next: prepare the validation token stream using the same tokenizer."
                 )
                 return
-            if (self._workspace and self._workspace.has("validation_split_path")
-                    and Path(source_path).resolve() == Path(self._workspace.validation_split_path).resolve()
-                    and not self._workspace.has("train_token_stream_path")):
+            if self._workspace and self._workspace.has("train_split_path") and not self._workspace.has("train_token_stream_path"):
                 self.use_workspace_split("train")
                 self.next_step_button.setText("Prepare training token stream")
                 self.next_step_button.setProperty("target_tab", "Tokenizer Studio")
