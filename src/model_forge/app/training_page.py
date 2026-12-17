@@ -349,6 +349,8 @@ class TrainingPage(QWidget):
         self.precision.currentTextChanged.connect(self._refresh_preflight)
         self.sequence.valueChanged.connect(self._refresh_preflight)
         self.batch.valueChanged.connect(self._refresh_preflight)
+        self.output_path.textChanged.connect(self._refresh_preflight)
+        self.resume_path.textChanged.connect(self._refresh_preflight)
         self._refresh_preflight()
         self._workspace_autofill = {
             "config_path": self.config_path.text(),
@@ -371,6 +373,19 @@ class TrainingPage(QWidget):
         """Show static resource requirements and a best-effort free-VRAM check."""
         from model_forge.models.config import ModelConfig
 
+        output_dir = Path(self.output_path.text()).expanduser() if self.output_path.text().strip() else None
+        has_existing_run = bool(
+            output_dir and output_dir.is_dir()
+            and any((output_dir / name).is_file() for name in ("latest_checkpoint.pt", "metrics.jsonl"))
+        )
+        if has_existing_run and not self.resume_path.text().strip():
+            self.preflight_summary.setText(
+                f"Preflight blocked: {output_dir} already contains training state. "
+                "Choose a new run folder or select its checkpoint in Resume checkpoint."
+            )
+            self._preflight_blocked = True
+            self.start_button.setEnabled(False)
+            return
         config_path = Path(self.config_path.text()).expanduser() if self.config_path.text().strip() else None
         if config_path is None or not config_path.is_file():
             self.preflight_summary.setText("Preflight: choose an existing model config to inspect its resource requirements.")
