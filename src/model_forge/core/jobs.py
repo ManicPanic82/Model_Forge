@@ -140,6 +140,12 @@ class JobManager(QObject):
         item = self._jobs.get(job_id)
         if item is not None:
             self._jobs[job_id] = (item[0], state, item[2])
+            completed = [
+                key for key, (_, job_state, _) in self._jobs.items()
+                if job_state in {"succeeded", "failed", "cancelled"}
+            ]
+            for old_id in completed[:-200]:
+                self._jobs.pop(old_id, None)
             self.jobs_changed.emit()
         signals = self._signals.pop(job_id, None)
         if signals is not None:
