@@ -84,7 +84,9 @@ This roadmap is the project delivery contract. A phase is complete only when its
 - [x] Add hardware-gated FP16/BF16 selection, FP16 gradient scaling, and opt-in decoder activation checkpointing.
 - [x] Add atomic checkpoint save/resume with optimizer and RNG state.
 - [x] Add a CPU smoke-training and checkpoint-resume test suite.
-- [x] Add a repeatable precision/activation-checkpointing workload-matrix benchmark harness with resumable JSON results and OOM/unsupported-case recording.\n- [x] Capture an initial GTX 1660 FP32/FP16 baseline (9.26M parameters, batch 2, sequence 128); FP16 was approximately 7.2% slower with negligible peak-allocation reduction in this small workload.\n- [x] Run expanded 9M/25M/50M workload matrices on the target GTX 1660, including 4096-token confirmation runs.
+- [x] Add a repeatable precision/activation-checkpointing workload-matrix benchmark harness with resumable JSON results and OOM/unsupported-case recording.
+- [x] Capture an initial GTX 1660 FP32/FP16 baseline (9.26M parameters, batch 2, sequence 128); FP16 was approximately 7.2% slower with negligible peak-allocation reduction in this small workload.
+- [x] Run expanded 9M/25M/50M workload matrices on the target GTX 1660, including 4096-token confirmation runs.
 - [x] Add an evidence-based Training Advisor that selects the fastest exact-match measured configuration subject to a live VRAM safety reserve.
 - [x] Add a disposable forward/backward/optimizer preflight before scratch training (enabled by default), with measured peak-memory reporting and actionable OOM guidance.
 - [ ] Expand advisor evidence across more model shapes, contexts and GPU devices; validate recommendations against longer real-dataset training runs.
