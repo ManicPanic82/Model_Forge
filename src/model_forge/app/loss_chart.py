@@ -45,6 +45,10 @@ class LossChart(QWidget):
         self.validation = [value for _, value in validation_pairs]
         self.update()
 
+    def set_log_scale(self, enabled: bool) -> None:
+        self.log_scale = bool(enabled)
+        self.update()
+
     def paintEvent(self, event) -> None:  # noqa: N802 - Qt override
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
@@ -61,9 +65,18 @@ class LossChart(QWidget):
             painter.end()
             return
 
-        low, high = min(values), max(values)
+        if self.log_scale:
+            if any(value <= 0 for value in values):
+                painter.setPen(self.palette().text().color())
+                painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "Log scale requires positive loss values")
+                painter.end()
+                return
+            plotted_values = [math.log10(value) for value in values]
+        else:
+            plotted_values = values
+        low, high = min(plotted_values), max(plotted_values)
         spread = max(high - low, 0.05)
-        low, high = max(0.0, low - spread * 0.08), high + spread * 0.08
+        low, high = low - spread * 0.08, high + spread * 0.08
         min_step, max_step = min(all_steps), max(all_steps)
         step_span = max(1, max_step - min_step)
         for tick in range(5):
@@ -71,8 +84,9 @@ class LossChart(QWidget):
             painter.setPen(QPen(self.palette().mid().color(), 1, Qt.PenStyle.DotLine))
             painter.drawLine(QPointF(rect.left(), y), QPointF(rect.right(), y))
             value = low + (high - low) * tick / 4
+            label_value = 10 ** value if self.log_scale else value
             painter.setPen(self.palette().text().color())
-            painter.drawText(4, int(y - 8), 42, 16, Qt.AlignmentFlag.AlignRight, f"{value:.3f}")
+            painter.drawText(4, int(y - 8), 42, 16, Qt.AlignmentFlag.AlignRight, f"{label_value:.3g}")
         for tick in range(5):
             step = min_step + step_span * tick / 4
             x = rect.left() + rect.width() * (step - min_step) / step_span
@@ -86,7 +100,8 @@ class LossChart(QWidget):
             path = QPainterPath()
             for index, (step, value) in enumerate(zip(steps, series)):
                 x = rect.left() + rect.width() * (step - min_step) / step_span
-                y = rect.bottom() - (value - low) / max(1e-9, high - low) * rect.height()
+                plotted_value = math.log10(value) if self.log_scale else value
+                y = rect.bottom() - (plotted_value - low) / max(1e-9, high - low) * rect.height()
                 if index == 0:
                     path.moveTo(x, y)
                 else:
@@ -102,7 +117,8 @@ class LossChart(QWidget):
         painter.setBrush(validation_color)
         for step, value in zip(self.validation_steps, self.validation):
             x = rect.left() + rect.width() * (step - min_step) / step_span
-            y = rect.bottom() - (value - low) / max(1e-9, high - low) * rect.height()
+            plotted_value = math.log10(value) if self.log_scale else value
+            y = rect.bottom() - (plotted_value - low) / max(1e-9, high - low) * rect.height()
             painter.drawEllipse(QPointF(x, y), 4.0, 4.0)
         painter.setPen(self.palette().text().color())
         painter.drawText(rect.left(), self.height() - 2, "Optimisation step")
