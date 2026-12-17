@@ -70,3 +70,30 @@ def test_fp32_autocast_context_is_noop():
 def test_scaler_only_requested_for_fp16():
     assert create_grad_scaler(PrecisionDecision("fp32", "fp32", "test", False)) is None
     assert create_grad_scaler(PrecisionDecision("bf16", "bf16", "test", False)) is None
+
+
+def test_cuda_autocast_enters_selected_device_context():
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    calls = []
+    class FakeCuda:
+        def device(self, device):
+            calls.append(("device", str(device)))
+            return nullcontext()
+
+    class FakeTorch:
+        float16 = "float16"
+        bfloat16 = "bfloat16"
+        cuda = FakeCuda()
+
+        @staticmethod
+        def autocast(**kwargs):
+            calls.append(("autocast", kwargs))
+            return nullcontext()
+
+    decision = PrecisionDecision("fp16", "fp16", "test", True)
+    with autocast_context(decision, "cuda:1", torch_module=FakeTorch):
+        pass
+    assert calls[0] == ("device", "cuda:1")
+    assert calls[1] == ("autocast", {"device_type": "cuda", "dtype": "float16"})
