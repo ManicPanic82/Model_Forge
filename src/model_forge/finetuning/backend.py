@@ -212,8 +212,8 @@ def run_sft(config: FineTuningConfig, cancel_event: Any, report: Progress) -> di
         model_config = _validate_model_context(modules["transformers"], config)
         if config.backend == "trl":
             tokenizer = _load_tokenizer(modules["transformers"], config)
-        if config.assistant_only_loss:
-            template = str(getattr(tokenizer, "chat_template", "")) if tokenizer else ""
+        if config.assistant_only_loss and config.backend == "trl":
+            template = str(getattr(tokenizer, "chat_template", ""))
             if (
                 "{% generation %}" not in template
                 and not str(getattr(model_config, "model_type", "")).lower().startswith("qwen3")
@@ -301,6 +301,14 @@ def run_sft(config: FineTuningConfig, cancel_event: Any, report: Progress) -> di
             model, tokenizer = loader.from_pretrained(**load_kwargs)
             if not getattr(tokenizer, "chat_template", None):
                 raise ValueError("The Unsloth tokenizer has no chat template for conversational SFT.")
+            if (
+                config.assistant_only_loss
+                and "{% generation %}" not in str(tokenizer.chat_template)
+                and not str(getattr(model_config, "model_type", "")).lower().startswith("qwen3")
+            ):
+                raise ValueError(
+                    "Assistant-only loss requires a chat template with generation markers."
+                )
             if getattr(tokenizer, "pad_token", None) is None:
                 tokenizer.pad_token = tokenizer.eos_token
             model = loader.get_peft_model(
