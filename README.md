@@ -36,7 +36,7 @@ The first supported development environment is Windows 10/11 with NVIDIA CUDA. T
 
 **Choose a model path → prepare data → configure training → run and observe → evaluate → register → export → validate in the target runtime.**
 
-The interface exposes this as a guided workflow. Architecture Studio can synchronise its vocabulary from a verified tokenizer manifest. Tokenizer Studio can produce packed, disk-backed token streams; Training Studio can launch scratch training, use an optional validation stream, cancel jobs and resume from checkpoints.
+The interface exposes this as a guided workflow with artifact hand-off between studios. Dataset preparation leads into tokenizer training, and Architecture Studio synchronises its vocabulary from the verified tokenizer manifest. Tokenizer Studio trains the tokenizer from the training split only, then prepares both training and validation token streams with that same tokenizer. When a validation split exists, Model Forge directs you to prepare its stream before opening Training Studio. Training still requires an explicit start action; jobs can be cancelled and resumed from checkpoints.
 
 ## Documentation
 
