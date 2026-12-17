@@ -13,6 +13,8 @@ from model_forge.core.jobs import JobManager
 
 
 class LiveTimelinePage(QWidget):
+    MAX_PLOT_POINTS = 2000
+
     def __init__(self, jobs: JobManager) -> None:
         super().__init__()
         self._active_job_id: str | None = None
@@ -94,6 +96,12 @@ class LiveTimelinePage(QWidget):
         minutes, seconds = divmod(remainder, 60)
         return f"{hours:d}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
 
+    @classmethod
+    def _append_bounded(cls, values: list, value: object) -> None:
+        values.append(value)
+        if len(values) > cls.MAX_PLOT_POINTS:
+            del values[: len(values) - cls.MAX_PLOT_POINTS]
+
     def _refresh_chart(self) -> None:
         self.chart.set_series(
             self._training_losses, self._validation_losses,
@@ -142,17 +150,17 @@ class LiveTimelinePage(QWidget):
 
         self.step.setText(f"Step: {step:,} / {total:,}")
         self.loss.setText(f"Training loss: {loss:.4f}")
-        self._training_steps.append(step)
-        self._training_losses.append(loss)
+        self._append_bounded(self._training_steps, step)
+        self._append_bounded(self._training_losses, loss)
         if "validation_loss" in metrics:
             value = float(metrics["validation_loss"])
             self.validation.setText(f"Validation loss: {value:.4f}")
-            self._validation_steps.append(step)
-            self._validation_losses.append(value)
+            self._append_bounded(self._validation_steps, step)
+            self._append_bounded(self._validation_losses, value)
 
         duration = float(metrics.get("step_seconds", 0.0))
         if duration > 0:
-            self._step_durations.append(duration)
+            self._append_bounded(self._step_durations, duration)
         elapsed = float(metrics.get("elapsed_seconds", sum(self._step_durations)))
         remaining = float(metrics.get("eta_seconds", 0.0))
         self.elapsed.setText(f"Elapsed: {self._format_duration(elapsed)}")
@@ -202,9 +210,10 @@ class LiveTimelinePage(QWidget):
             return
         history = result.get("history", [])
         if history:
-            self._training_steps = [int(row["step"]) for row in history if "train_loss" in row]
-            self._training_losses = [float(row["train_loss"]) for row in history if "train_loss" in row]
-            validation_rows = [row for row in history if "validation_loss" in row]
+            training_rows = [row for row in history if "train_loss" in row][-self.MAX_PLOT_POINTS:]
+            self._training_steps = [int(row["step"]) for row in training_rows]
+            self._training_losses = [float(row["train_loss"]) for row in training_rows]
+            validation_rows = [row for row in history if "validation_loss" in row][-self.MAX_PLOT_POINTS:]
             self._validation_steps = [int(row["step"]) for row in validation_rows]
             self._validation_losses = [float(row["validation_loss"]) for row in validation_rows]
             self._refresh_chart()
