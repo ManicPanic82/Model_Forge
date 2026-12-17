@@ -28,7 +28,7 @@ class GenerationAdapter(Protocol):
 class ConversationResult:
     status: str
     messages: list[dict[str, Any]]
-    tool_calls_executed: int
+    tool_calls_processed: int
     tool_rounds: int
     error: str | None = None
 

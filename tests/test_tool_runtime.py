@@ -61,7 +61,7 @@ def test_runtime_routes_calls_through_broker_then_continues(tmp_path):
     )
 
     assert result.status == "completed"
-    assert result.tool_calls_executed == 1
+    assert result.tool_calls_processed == 1
     assert result.tool_rounds == 1
     assert executions == ["meaning"]
     assert [message["role"] for message in result.messages] == [
@@ -131,7 +131,7 @@ def test_runtime_enforces_round_and_total_call_limits(tmp_path):
         max_tool_rounds=1,
     )
     assert result.status == "tool_round_limit"
-    assert result.tool_calls_executed == 1
+    assert result.tool_calls_processed == 1
     assert result.tool_rounds == 1
 
 
@@ -147,7 +147,7 @@ def test_runtime_rejects_reused_call_ids_across_rounds(tmp_path):
         granted_permissions={"lookup.read"},
     )
     assert result.status == "invalid_tool_call"
-    assert result.tool_calls_executed == 1
+    assert result.tool_calls_processed == 1
 
 
 def test_runtime_honors_cancellation_after_generation_before_tool_execution(tmp_path):
