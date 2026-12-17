@@ -10,6 +10,7 @@ from model_forge.tools.broker import (
     ToolSpec,
 )
 from model_forge.tools.calls import ToolCall, ToolCallParseError, parse_tool_call, parse_tool_calls
+from model_forge.tools.ollama import OllamaGenerationAdapter
 from model_forge.tools.runtime import (
     ConversationResult,
     GenerationAdapter,
@@ -23,6 +24,7 @@ __all__ = [
     "ToolCallParseError",
     "ConversationResult",
     "GenerationAdapter",
+    "OllamaGenerationAdapter",
     "ToolConversationRuntime",
     "ToolCancelled",
     "ToolExecutionContext",
