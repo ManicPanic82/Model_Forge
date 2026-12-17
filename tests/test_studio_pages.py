@@ -152,3 +152,21 @@ def test_tokenizer_page_rejects_invalid_tokenizer_before_queueing(qtbot, tmp_pat
 
     assert jobs.submitted == []
     assert "Select the tokenizer.json file itself" in page.report.toPlainText()
+
+
+def test_dataset_inspection_populates_schema_and_sample_tables(qtbot, tmp_path):
+    source = tmp_path / "sample.csv"
+    source.write_text("prompt,response\\nhello,world\\n", encoding="utf-8")
+    page = DatasetPage(JobManager(QThreadPool()))
+    qtbot.addWidget(page)
+    page.path_edit.setText(str(source))
+
+    page.inspect()
+
+    assert page.schema_table.rowCount() == 2
+    assert page.schema_table.item(0, 0).text() == "prompt"
+    assert page.schema_table.item(1, 0).text() == "response"
+    assert page.sample_table.rowCount() == 1
+    assert page.sample_table.item(0, 0).text() == "hello"
+    assert page.sample_table.item(0, 1).text() == "world"
+    assert "Format: CSV" in page.preview.toPlainText()
