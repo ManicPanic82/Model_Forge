@@ -50,6 +50,7 @@ The interface exposes this as a guided workflow with artifact hand-off between s
 - [Dataset strategy](DATASET_STRATEGY.md)
 - [Tool-use design](TOOL_USE.md)
 - [Export strategy](EXPORT_STRATEGY.md)
+- [Exporting from Model Forge](EXPORTING.md)
 - [Testing strategy](TESTING_STRATEGY.md)
 - [Architecture decisions](DECISIONS.md)
 

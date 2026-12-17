@@ -138,7 +138,7 @@ This roadmap is the project delivery contract. A phase is complete only when its
 - [x] Record source dataset SHA-256 and immutable per-run configuration.
 - [x] Add normalized text exact-match, token F1 and ROUGE-L metrics.
 - [x] Add JSON validity and structural exact-match checks.
-- [x] Add tool selection, argument exact-match and schema-availability metrics without executing calls.
+- [x] Add tool selection, argument exact-match, schema-availability and bounded JSON Schema argument-validity metrics without executing calls.
 - [x] Save per-case predictions and aggregate reports with runtime metadata.
 - [x] Provide a background-job Evaluation Lab UI with cancellation and progress.
 - [ ] Evaluate held-out loss and perplexity where meaningful.
@@ -153,8 +153,8 @@ This roadmap is the project delivery contract. A phase is complete only when its
 **Progress:** A local SQLite registry now records artifact hashes, metadata, parent lineage and completed evaluation references. The Registry UI supports background hashing, browsing and lineage inspection. The Export Centre creates an atomic, portable Model Forge native checkpoint bundle containing the resumable training state, validated architecture config, exact hash-verified tokenizer, file checksums and a limitations-aware model card. This is deliberately not advertised as a standalone inference model. Hugging Face model-class support, GGUF conversion, quantisation and Ollama deployment remain open.
 
 - [x] Add a versioned SQLite artifact/evaluation registry with parent lineage and integrity hashes.
-- [x] Add a Registry UI for background artifact registration and lineage inspection.
-- [x] Package a native training checkpoint with matching config and tokenizer plus SHA-256 manifest.
+- [x] Add a Registry UI for background artifact registration, lineage inspection and completed evaluation history.
+- [x] Package a native training checkpoint with matching config and tokenizer plus SHA-256 manifest; omit absolute local paths from portable metadata and support cancellable copies/hashing.
 - [ ] Record source dataset hashes, source model revision, training configuration, software versions and hardware as first-class lineage fields for every artifact.
 - [ ] Export verified supported architectures as Hugging Face-style model directories.
 - [ ] Convert supported architectures to GGUF using llama.cpp tooling.
