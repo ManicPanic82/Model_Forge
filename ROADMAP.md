@@ -92,6 +92,7 @@ This roadmap is the project delivery contract. A phase is complete only when its
 - [ ] Expand advisor evidence across more model shapes, contexts and GPU devices; validate recommendations against longer real-dataset training runs.
 - [x] Connect scratch training to Training Studio.
 - [x] Connect live training metrics and job events to Live Timeline.
+- [x] Guide artifact hand-off from prepared dataset through tokenizer, architecture and both training/validation token streams; require explicit user action to start training.
 - [x] Add per-step throughput, elapsed time, ETA, gradient norm and CUDA allocated/peak-memory telemetry to the Live Timeline. GPU utilisation polling is implemented. A benchmark-history reader and Training Advisor distinguish measured configurations from static estimates; scratch runs now perform a disposable runtime preflight by default. Deeper operator profiling remains open.
 
 **Acceptance:** deterministic smoke test overfits a tiny dataset; loss and checkpoints are recorded; interrupted training resumes; CPU test path works; GPU test is optional and hardware-gated.
