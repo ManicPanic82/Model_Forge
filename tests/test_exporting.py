@@ -48,7 +48,8 @@ def test_checkpoint_bundle_contains_verified_files_and_honest_model_card(tmp_pat
     assert manifest["source"]["absolute_paths_omitted_for_privacy"] is True
     assert str(tmp_path) not in json.dumps(manifest)
     model_card = (bundle / "README.md").read_text(encoding="utf-8")
-    assert "not a standalone inference export" in model_card
+    assert "can be loaded by the Model Forge native" in model_card
+    assert "not a self-contained executable" in model_card
     assert "Hugging Face Transformers model export" in model_card
     assert hashlib.sha256((bundle / "checkpoint.pt").read_bytes()).hexdigest() == manifest["files"]["checkpoint.pt"]["sha256"]
     assert "README.md" in manifest["files"]
