@@ -259,3 +259,63 @@ def test_run_sft_end_to_end_with_fake_optional_backend_modules(tmp_path):
     assert Trainer.last_kwargs["model"] == str(base.resolve())
     assert progress[-1][0] == 100
     assert (base / "model.safetensors").read_bytes() == b"base-weights"
+
+
+
+def test_qlora_fp16_uses_bitsandbytes_cc6_gate_not_full_lora_gate(tmp_path):
+    from types import SimpleNamespace
+
+    from model_forge.finetuning.backend import _selected_device
+
+    class Cuda:
+        def is_available(self):
+            return True
+
+        def set_device(self, index):
+            self.selected = index
+
+        def get_device_capability(self, index):
+            return (6, 1)
+
+    torch = SimpleNamespace(
+        cuda=Cuda(),
+        device=lambda value: SimpleNamespace(type="cuda", index=0),
+    )
+    config = _config(tmp_path)
+    config.method = "qlora"
+    config.precision = "fp16"
+
+    capability, device = _selected_device(config, torch)
+
+    assert capability == (6, 1)
+    assert device.type == "cuda"
+
+
+def test_full_lora_fp16_still_requires_compute_capability_seven(tmp_path):
+    from types import SimpleNamespace
+
+    from model_forge.finetuning.backend import _selected_device
+
+    class Cuda:
+        def is_available(self):
+            return True
+
+        def set_device(self, index):
+            self.selected = index
+
+        def get_device_capability(self, index):
+            return (6, 1)
+
+    torch = SimpleNamespace(
+        cuda=Cuda(),
+        device=lambda value: SimpleNamespace(type="cuda", index=0),
+    )
+    config = _config(tmp_path)
+    config.precision = "fp16"
+
+    try:
+        _selected_device(config, torch)
+    except ValueError as exc:
+        assert "compute capability 7.0" in str(exc)
+    else:
+        raise AssertionError("Expected full LoRA FP16 to reject CC 6.1.")
