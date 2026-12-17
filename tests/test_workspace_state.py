@@ -75,3 +75,28 @@ def test_new_dataset_import_invalidates_tokenizer_and_downstream_artifacts(tmp_p
     assert not workspace.has("tokenizer_manifest_path")
     assert not workspace.has("config_path")
     assert not workspace.has("train_token_stream_path")
+
+
+
+def test_preparing_a_different_dataset_invalidates_tokenizer_and_config(tmp_path):
+    workspace = WorkspaceState(QSettings(str(tmp_path / "state.ini"), QSettings.Format.IniFormat))
+    old_manifest = tmp_path / "old-manifest.json"
+    new_manifest = tmp_path / "new-manifest.json"
+    tokenizer = tmp_path / "tokenizer.json"
+    tokenizer_manifest = tmp_path / "tokenizer-manifest.json"
+    config = tmp_path / "config.json"
+    for path in (old_manifest, new_manifest, tokenizer, tokenizer_manifest, config):
+        path.touch()
+
+    workspace.set_prepared_dataset({"manifest_path": old_manifest, "split_paths": {}})
+    workspace.set_tokenizer(tokenizer, tokenizer_manifest)
+    workspace.set_config(config)
+    assert workspace.has("tokenizer_path")
+    assert workspace.has("config_path")
+
+    workspace.set_prepared_dataset({"manifest_path": new_manifest, "split_paths": {}})
+
+    assert workspace.dataset_path == str(new_manifest.resolve())
+    assert not workspace.has("tokenizer_path")
+    assert not workspace.has("tokenizer_manifest_path")
+    assert not workspace.has("config_path")
