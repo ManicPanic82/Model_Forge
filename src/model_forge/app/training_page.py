@@ -297,6 +297,30 @@ class TrainingPage(QWidget):
         self._jobs.job_succeeded.connect(self._on_success)
         self._jobs.job_failed.connect(self._on_failure)
         self._jobs.job_cancelled.connect(self._on_cancelled)
+        self._workspace_autofill = {}
+        if self._workspace:
+            self._workspace.changed.connect(self._sync_workspace_artifacts)
+            self._sync_workspace_artifacts()
+
+    def _sync_workspace_artifacts(self) -> None:
+        """Fill untouched input fields when upstream studios publish new artifacts."""
+        if not self._workspace:
+            return
+        fields = (
+            ("config_path", "config_path", "No model config selected"),
+            ("token_path", "train_token_stream_path", "No token stream selected"),
+            ("validation_path", "validation_token_stream_path", ""),
+        )
+        for field_name, state_name, placeholder in fields:
+            field = getattr(self, field_name)
+            current = field.text()
+            previous_auto = self._workspace_autofill.get(field_name, placeholder)
+            if current not in {placeholder, previous_auto}:
+                continue
+            if self._workspace.has(state_name):
+                value = getattr(self._workspace, state_name)
+                field.setText(value)
+                self._workspace_autofill[field_name] = value
 
     @staticmethod
     def _browse_row(field, kind: str) -> QWidget:
