@@ -59,6 +59,8 @@ class InferencePage(QWidget):
         self.device = QComboBox()
         self.device.addItem("CPU", "cpu")
         self.device.addItem("CUDA", "cuda")
+        self.device.currentIndexChanged.connect(self._invalidate_loaded_model)
+        self.bundle_path.textChanged.connect(self._invalidate_loaded_model)
         self.load_button = QPushButton("Verify and load bundle")
         self.load_button.clicked.connect(self._load_bundle)
         controls.addWidget(QLabel("Device"))
@@ -125,6 +127,12 @@ class InferencePage(QWidget):
         self.job_manager.job_failed.connect(self._on_failed)
         self.job_manager.job_cancelled.connect(self._on_cancelled)
 
+    def _invalidate_loaded_model(self, *_args: Any) -> None:
+        if self.loaded is not None:
+            self.loaded = None
+            self.generate_button.setEnabled(False)
+            self.model_status.setText("Model selection changed. Load the selected bundle again.")
+
     def _browse_bundle(self) -> None:
         path = QFileDialog.getExistingDirectory(self, "Select Model Forge checkpoint bundle")
         if path:
@@ -145,6 +153,7 @@ class InferencePage(QWidget):
         self.generate_button.setEnabled(False)
         self.load_button.setEnabled(False)
         self.browse_button.setEnabled(False)
+        self.cancel_button.setEnabled(True)
         self.progress.setValue(0)
         self.model_status.setText("Verifying bundle integrity and loading model…")
         self.status.setText("Loading model in a background job.")
