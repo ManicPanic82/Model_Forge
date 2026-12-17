@@ -21,6 +21,8 @@ class ArchitecturePage(QWidget):
         self._workspace = workspace
         self._config = forge_001_config()
         self._tokenizer_sha256: str | None = None
+        self._tokenizer_bound_vocab_size: int | None = None
+        self._vocab_before_tokenizer: int | None = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(10)
@@ -124,6 +126,18 @@ class ArchitecturePage(QWidget):
         """Bind a newly trained workspace tokenizer without another manual step."""
         manifest = self._workspace.tokenizer_manifest_path if self._workspace else ""
         if not manifest or not Path(manifest).is_file():
+            if self._tokenizer_sha256 is not None:
+                if (
+                    self._tokenizer_bound_vocab_size is not None
+                    and self._vocab_before_tokenizer is not None
+                    and self.vocab.value() == self._tokenizer_bound_vocab_size
+                ):
+                    self.vocab.setValue(self._vocab_before_tokenizer)
+                self._tokenizer_sha256 = None
+                self._tokenizer_bound_vocab_size = None
+                self._vocab_before_tokenizer = None
+                self.update_estimate()
+                self.report.append("\\nWorkspace tokenizer cleared. Architecture vocabulary restored.")
             return
         try:
             updated = config_for_tokenizer(self.current_config(), manifest)
@@ -132,7 +146,9 @@ class ArchitecturePage(QWidget):
             return
         if updated.tokenizer_sha256 == self._tokenizer_sha256 and updated.vocab_size == self.vocab.value():
             return
+        self._vocab_before_tokenizer = self.vocab.value()
         self._tokenizer_sha256 = updated.tokenizer_sha256
+        self._tokenizer_bound_vocab_size = updated.vocab_size
         self.vocab.setValue(updated.vocab_size)
         self.update_estimate()
         self.report.append("\nLatest workspace tokenizer automatically bound to this architecture.")
@@ -158,7 +174,9 @@ class ArchitecturePage(QWidget):
         except (OSError, ValueError, KeyError) as exc:
             QMessageBox.warning(self, "Tokenizer not applied", str(exc))
             return
+        self._vocab_before_tokenizer = self.vocab.value()
         self._tokenizer_sha256 = updated.tokenizer_sha256
+        self._tokenizer_bound_vocab_size = updated.vocab_size
         self.vocab.setValue(updated.vocab_size)
         if self._workspace:
             self._workspace.set_tokenizer(Path(path).parent / "tokenizer.json", path)
