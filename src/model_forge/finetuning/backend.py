@@ -151,11 +151,16 @@ def _selected_device(config: FineTuningConfig, torch: Any) -> tuple[tuple[int, i
     return capability, device
 
 
-def _load_tokenizer(transformers: Any, config: FineTuningConfig) -> Any:
+def _model_reference(config: FineTuningConfig) -> str:
+    local_path = Path(config.base_model).expanduser()
+    return str(local_path.resolve()) if local_path.exists() else config.base_model
+
+
+def _load_tokenizer(transformers: Any, config: FineTuningConfig, model_reference: str) -> Any:
     kwargs: dict[str, Any] = {"trust_remote_code": False}
     if config.revision and not Path(config.base_model).expanduser().exists():
         kwargs["revision"] = config.revision
-    tokenizer = transformers.AutoTokenizer.from_pretrained(config.base_model, **kwargs)
+    tokenizer = transformers.AutoTokenizer.from_pretrained(model_reference, **kwargs)
     if not getattr(tokenizer, "chat_template", None):
         raise ValueError("The selected base model has no tokenizer chat template for conversational SFT.")
     if getattr(tokenizer, "pad_token", None) is None:
@@ -166,11 +171,13 @@ def _load_tokenizer(transformers: Any, config: FineTuningConfig) -> Any:
     return tokenizer
 
 
-def _validate_model_context(transformers: Any, config: FineTuningConfig) -> Any:
+def _validate_model_context(
+    transformers: Any, config: FineTuningConfig, model_reference: str
+) -> Any:
     kwargs: dict[str, Any] = {"trust_remote_code": False}
     if config.revision and not Path(config.base_model).expanduser().exists():
         kwargs["revision"] = config.revision
-    model_config = transformers.AutoConfig.from_pretrained(config.base_model, **kwargs)
+    model_config = transformers.AutoConfig.from_pretrained(model_reference, **kwargs)
     if getattr(model_config, "is_encoder_decoder", False):
         raise ValueError("SFT currently supports decoder-only causal language models.")
     context_limit = getattr(model_config, "max_position_embeddings", None)
@@ -182,7 +189,13 @@ def _validate_model_context(transformers: Any, config: FineTuningConfig) -> Any:
     return model_config
 
 
-def run_sft(config: FineTuningConfig, cancel_event: Any, report: Progress) -> dict[str, Any]:
+def run_sft(
+    config: FineTuningConfig,
+    cancel_event: Any,
+    report: Progress,
+    *,
+    modules_override: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Run one LoRA/QLoRA SFT job and save a separate adapter artifact."""
     errors = config.validate()
     if errors:
@@ -197,21 +210,22 @@ def run_sft(config: FineTuningConfig, cancel_event: Any, report: Progress) -> di
         )
 
     modules: dict[str, Any] = {}
+    model_reference = _model_reference(config)
     trainer = tokenizer = manifest = None
     manifest_path = output_dir / "manifest.json"
     torch = None
     try:
         _check_cancel(cancel_event)
         report(0, "Checking selected GPU and optional training backends")
-        modules = _load_modules(config)
+        modules = dict(modules_override) if modules_override is not None else _load_modules(config)
         torch = modules["torch"]
         capability, _device = _selected_device(config, torch)
         _check_cancel(cancel_event)
 
         report(2, "Checking base-model architecture and context length")
-        model_config = _validate_model_context(modules["transformers"], config)
+        model_config = _validate_model_context(modules["transformers"], config, model_reference)
         if config.backend == "trl":
-            tokenizer = _load_tokenizer(modules["transformers"], config)
+            tokenizer = _load_tokenizer(modules["transformers"], config, model_reference)
         if config.assistant_only_loss and config.backend == "trl":
             template = str(getattr(tokenizer, "chat_template", ""))
             if (
@@ -291,10 +305,11 @@ def run_sft(config: FineTuningConfig, cancel_event: Any, report: Progress) -> di
             report(24, "Loading model through Unsloth")
             loader = modules["unsloth"].FastLanguageModel
             load_kwargs: dict[str, Any] = {
-                "model_name": config.base_model,
+                "model_name": model_reference,
                 "max_seq_length": config.max_seq_length,
                 "dtype": dtype,
                 "load_in_4bit": config.method == "qlora",
+                "device_map": {"": f"cuda:{config.device_index}"},
             }
             if config.revision and not Path(config.base_model).expanduser().exists():
                 load_kwargs["revision"] = config.revision
@@ -373,7 +388,7 @@ def run_sft(config: FineTuningConfig, cancel_event: Any, report: Progress) -> di
                 return control
 
         trainer_kwargs: dict[str, Any] = {
-            "model": model if config.backend == "unsloth" else config.base_model,
+            "model": model if config.backend == "unsloth" else model_reference,
             "args": training_args,
             "train_dataset": train_dataset,
             "eval_dataset": eval_dataset,

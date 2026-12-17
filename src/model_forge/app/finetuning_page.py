@@ -51,6 +51,7 @@ class FineTuningPage(QWidget):
         self._workspace = workspace
         self._settings = QSettings("ManicPanic82", "Model Forge")
         self._capabilities: FineTuningCapabilities | None = None
+        self._precision_user_selected = False
         self._capability_job_id: str | None = None
         self._training_job_id: str | None = None
         self._manual_train = False
@@ -155,6 +156,7 @@ class FineTuningPage(QWidget):
 
         self.precision_combo = QComboBox()
         self.precision_combo.addItem("FP32", "fp32")
+        self.precision_combo.currentIndexChanged.connect(self._mark_precision_selected)
         form.addRow("Compute precision", self.precision_combo)
 
         self.sequence_spin = QSpinBox()
@@ -328,6 +330,9 @@ class FineTuningPage(QWidget):
         if selected:
             self.output_dir_input.setText(selected)
 
+    def _mark_precision_selected(self, *_args: object) -> None:
+        self._precision_user_selected = True
+
     def _update_method_precision(self, *_args: object) -> None:
         if self._capabilities is None:
             return
@@ -352,12 +357,22 @@ class FineTuningPage(QWidget):
         self.method_combo.setCurrentIndex(max(0, method_index))
 
         current_precision = self.precision_combo.currentData()
+        self.precision_combo.blockSignals(True)
         self.precision_combo.clear()
         self.precision_combo.addItem("FP32", "fp32")
-        if device is not None and device.compute_capability and device.compute_capability >= (7, 0):
+        fp16_supported = (
+            device is not None
+            and device.compute_capability
+            and device.compute_capability >= (7, 0)
+        )
+        if fp16_supported:
             self.precision_combo.addItem("FP16", "fp16")
-        precision_index = self.precision_combo.findData(current_precision)
+        preferred_precision = current_precision if self._precision_user_selected else (
+            "fp16" if fp16_supported else "fp32"
+        )
+        precision_index = self.precision_combo.findData(preferred_precision)
         self.precision_combo.setCurrentIndex(max(0, precision_index))
+        self.precision_combo.blockSignals(False)
 
     def _populate_capabilities(self) -> None:
         capabilities = self._capabilities
