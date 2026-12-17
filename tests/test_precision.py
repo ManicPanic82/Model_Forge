@@ -74,8 +74,6 @@ def test_scaler_only_requested_for_fp16():
 
 def test_cuda_autocast_enters_selected_device_context():
     from contextlib import nullcontext
-    from types import SimpleNamespace
-
     calls = []
     class FakeCuda:
         def device(self, device):
@@ -97,3 +95,31 @@ def test_cuda_autocast_enters_selected_device_context():
         pass
     assert calls[0] == ("device", "cuda:1")
     assert calls[1] == ("autocast", {"device_type": "cuda", "dtype": "float16"})
+
+
+
+def test_grad_scaler_is_created_on_selected_cuda_device():
+    from contextlib import nullcontext
+
+    calls = []
+
+    class FakeCuda:
+        def device(self, device):
+            calls.append(("device", str(device)))
+            return nullcontext()
+
+    class FakeGradScaler:
+        def __init__(self, device):
+            calls.append(("scaler", device))
+
+    class FakeAmp:
+        GradScaler = FakeGradScaler
+
+    class FakeTorch:
+        cuda = FakeCuda()
+        amp = FakeAmp()
+
+    decision = PrecisionDecision("fp16", "fp16", "test", True)
+    scaler = create_grad_scaler(decision, "cuda:1", torch_module=FakeTorch)
+    assert isinstance(scaler, FakeGradScaler)
+    assert calls == [("device", "cuda:1"), ("scaler", "cuda")]
