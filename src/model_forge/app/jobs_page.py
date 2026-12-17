@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from PySide6.QtWidgets import QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
 from model_forge.core.jobs import JobManager
 
@@ -11,6 +11,7 @@ class JobsPage(QWidget):
     def __init__(self, manager: JobManager) -> None:
         super().__init__()
         self._manager = manager
+        self._items: dict[str, QListWidgetItem] = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         heading = QLabel("Background jobs")
@@ -33,11 +34,12 @@ class JobsPage(QWidget):
         selected = self.listing.currentItem()
         selected_id = selected.data(32) if selected else None
         self.listing.clear()
+        self._items.clear()
         for job in self._manager.snapshots():
-            from PySide6.QtWidgets import QListWidgetItem
             item = QListWidgetItem(f"{job.name}  |  {job.state}  |  {job.job_id[:8]}")
             item.setData(32, job.job_id)
             self.listing.addItem(item)
+            self._items[job.job_id] = item
             if job.job_id == selected_id:
                 self.listing.setCurrentItem(item)
 
@@ -47,7 +49,11 @@ class JobsPage(QWidget):
             self._manager.cancel(item.data(32))
 
     def _on_progress(self, job_id: str, percent: int, message: str) -> None:
-        self.refresh()
+        item = self._items.get(job_id)
+        if item is not None:
+            snapshot = next((job for job in self._manager.snapshots() if job.job_id == job_id), None)
+            if snapshot is not None:
+                item.setText(f"{snapshot.name}  |  {snapshot.state}  |  {percent}%  |  {job_id[:8]}")
 
     def _on_failed(self, job_id: str, details: str) -> None:
         self.refresh()
