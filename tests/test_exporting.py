@@ -45,6 +45,8 @@ def test_checkpoint_bundle_contains_verified_files_and_honest_model_card(tmp_pat
     assert (bundle / "checkpoint.pt").read_bytes() == checkpoint.read_bytes()
     assert manifest["format"] == "model-forge-native-checkpoint"
     assert manifest["tokenizer_sha256"] == digest
+    assert manifest["source"]["absolute_paths_omitted_for_privacy"] is True
+    assert str(tmp_path) not in json.dumps(manifest)
     assert "Not a Hugging Face" in (bundle / "README.md").read_text(encoding="utf-8")
     assert hashlib.sha256((bundle / "checkpoint.pt").read_bytes()).hexdigest() == manifest["files"]["checkpoint.pt"]["sha256"]
     assert "README.md" in manifest["files"]
