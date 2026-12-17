@@ -5,7 +5,7 @@ import json
 
 from PySide6.QtWidgets import (
     QGroupBox, QHBoxLayout, QLabel, QPlainTextEdit, QProgressBar,
-    QVBoxLayout, QWidget,
+    QVBoxLayout, QWidget, QCheckBox, QGridLayout,
 )
 
 from model_forge.app.loss_chart import LossChart
@@ -53,18 +53,27 @@ class LiveTimelinePage(QWidget):
         )
         for label in labels:
             label.setStyleSheet("font-weight: 600;")
-        for group in (labels[1:5], labels[5:9], labels[9:]):
-            row = QHBoxLayout()
-            for label in group:
-                row.addWidget(label, 1)
-            layout.addLayout(row)
+        metrics_grid = QGridLayout()
+        for index, label in enumerate(labels[1:]):
+            metrics_grid.addWidget(label, index // 3, index % 3)
+        layout.addLayout(metrics_grid)
 
         self.progress = QProgressBar()
         self.progress.setRange(0, 100)
         self.progress.setValue(0)
         self.chart = LossChart()
+        self.follow_latest = QCheckBox("Auto-follow latest")
+        self.follow_latest.setChecked(True)
+        self.follow_latest.toggled.connect(lambda enabled: self._refresh_chart() if enabled else None)
+        self.log_scale = QCheckBox("Logarithmic Y axis")
+        self.log_scale.toggled.connect(self.chart.set_log_scale)
         chart_group = QGroupBox("Training and validation loss")
         chart_layout = QVBoxLayout(chart_group)
+        chart_controls = QHBoxLayout()
+        chart_controls.addWidget(self.follow_latest)
+        chart_controls.addWidget(self.log_scale)
+        chart_controls.addStretch(1)
+        chart_layout.addLayout(chart_controls)
         chart_layout.addWidget(self.chart)
 
         self.events = QPlainTextEdit()
@@ -103,6 +112,8 @@ class LiveTimelinePage(QWidget):
             del values[: len(values) - cls.MAX_PLOT_POINTS]
 
     def _refresh_chart(self) -> None:
+        if not self.follow_latest.isChecked():
+            return
         self.chart.set_series(
             self._training_losses, self._validation_losses,
             self._training_steps, self._validation_steps,
