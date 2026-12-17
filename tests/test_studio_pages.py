@@ -160,7 +160,7 @@ def test_tokenizer_page_rejects_invalid_tokenizer_before_queueing(qtbot, tmp_pat
 
 def test_dataset_inspection_populates_schema_and_sample_tables(qtbot, tmp_path):
     source = tmp_path / "sample.csv"
-    source.write_text("prompt,response\\nhello,world\\n", encoding="utf-8")
+    source.write_text("prompt,response\nhello,world\n", encoding="utf-8")
     page = DatasetPage(JobManager(QThreadPool()))
     qtbot.addWidget(page)
     page.path_edit.setText(str(source))
