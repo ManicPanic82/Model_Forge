@@ -9,6 +9,8 @@ from typing import Any, Iterator
 
 from model_forge.datasets.importer import DatasetImportError, safe_dataset_component
 
+ALLOWED_ROLES = {"system", "developer", "user", "assistant", "tool"}
+
 SPECIAL_TOKENS = [
     "<|pad|>", "<|unk|>", "<|bos|>", "<|eos|>",
     "<|system|>", "<|developer|>", "<|user|>", "<|assistant|>", "<|tool|>",
@@ -38,6 +40,10 @@ def iter_training_text(source: str | Path, cancel_event: Any = None) -> Iterator
                     if not isinstance(message, dict):
                         continue
                     role = str(message.get("role", "assistant")).strip().lower()
+                    if role not in ALLOWED_ROLES:
+                        raise DatasetImportError(
+                            f"Tokenizer input line {line_number} has unsupported message role: {role!r}."
+                        )
                     content = message.get("content")
                     if isinstance(content, str) and content.strip():
                         yield f"<|{role}|> {content}"
