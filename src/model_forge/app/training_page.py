@@ -424,6 +424,8 @@ class TrainingPage(QWidget):
             self.report.appendPlainText(
                 f"\nPreflight: {check.get('evidence')} | peak {check.get('peak_allocated_mib', 'n/a')} MiB"
             )
+        if self._workspace:
+            self._workspace.set_last_run(self.output_path.text())
         self._finish_ui()
 
     def _on_failure(self, job_id: str, details: str) -> None:
