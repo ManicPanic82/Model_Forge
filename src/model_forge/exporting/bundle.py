@@ -1,7 +1,7 @@
 """Portable, provenance-preserving Model Forge checkpoint bundles.
 
-This format packages a resumable native training checkpoint. It is deliberately
-not labelled as a Hugging Face or inference-ready export.
+This format packages a resumable native training checkpoint for the Model Forge
+native inference runtime. It is not a self-contained executable or Transformers export.
 """
 
 from __future__ import annotations
@@ -109,8 +109,9 @@ def create_checkpoint_bundle(
             "## Artifact type\n\n"
             "This is a Model Forge native training checkpoint bundle. It contains "
             "the resumable training checkpoint, validated architecture configuration, "
-            "and the exact tokenizer files. It is not a standalone inference export "
-            "or a Hugging Face Transformers model export.\n\n"
+            "and the exact tokenizer files. It can be loaded by the Model Forge native "
+            "inference runtime, but it is not a self-contained executable or a "
+            "Hugging Face Transformers model export.\n\n"
             "## Architecture\n\n"
             f"- Architecture: `{config.architecture}`\n"
             f"- Parameters: {config.parameter_count():,}\n"
@@ -149,7 +150,7 @@ def create_checkpoint_bundle(
                 for path in files
             },
             "limitations": [
-                "Native Model Forge training checkpoint, not a standalone inference model.",
+                "Requires the Model Forge native inference runtime; not a self-contained executable.",
                 "Not a Hugging Face Transformers export.",
                 "GGUF and Ollama conversion are not included.",
             ],
