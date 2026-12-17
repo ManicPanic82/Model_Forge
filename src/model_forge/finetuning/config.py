@@ -163,8 +163,8 @@ class FineTuningConfig:
                     errors.append(f"Prepared dataset manifest could not be validated: {exc}")
 
         output_path = Path(self.output_dir).expanduser()
-        if not str(self.output_dir).strip():
-            errors.append("An output directory is required.")
+        if str(self.output_dir).strip() in {"", "."}:
+            errors.append("A dedicated fine-tuning output directory is required.")
         else:
             base_path = Path(self.base_model).expanduser()
             if base_path.exists():

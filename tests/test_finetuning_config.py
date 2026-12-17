@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from model_forge.finetuning.config import FineTuningConfig
 
 
@@ -102,3 +104,12 @@ def test_dataset_manifest_prevents_using_test_split_for_sft(tmp_path):
     errors = config.validate()
 
     assert any("test split is reserved" in error.lower() for error in errors)
+
+
+
+def test_finetuning_config_rejects_current_directory_as_output(tmp_path, monkeypatch):
+    config = _make_config(tmp_path, output_dir=Path("."))
+    assert any(
+        "dedicated fine-tuning output directory" in error
+        for error in config.validate()
+    )
