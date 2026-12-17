@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
+import math
 import queue
 import re
 import threading
@@ -55,6 +57,8 @@ class ToolSpec:
             raise ValueError(f"Tool '{self.name}' requires a description.")
         if not callable(self.handler):
             raise ValueError(f"Tool '{self.name}' handler must be callable.")
+        if any(not isinstance(item, str) or not item.strip() for item in self.permissions):
+            raise ValueError("Tool permissions must be non-empty strings.")
         if not 0.05 <= self.timeout_seconds <= 300:
             raise ValueError("Tool timeout must be between 0.05 and 300 seconds.")
         if not 128 <= self.max_output_chars <= 1_000_000:
@@ -120,16 +124,41 @@ def _validate_schema_definition(schema: Any, *, depth: int) -> None:
             raise ValueError("Object schemas require properties and a required list.")
         if any(not isinstance(key, str) or not key for key in properties):
             raise ValueError("Object schema property names must be non-empty strings.")
-        if any(item not in properties for item in required):
-            raise ValueError("Every required property must be declared in properties.")
+        if any(not isinstance(item, str) or item not in properties for item in required):
+            raise ValueError("Every required property must be a declared property name.")
+        if len(set(required)) != len(required):
+            raise ValueError("Required property names must be unique.")
+        if not isinstance(schema.get("additionalProperties", False), bool):
+            raise ValueError("additionalProperties must be a boolean.")
         for child in properties.values():
             _validate_schema_definition(child, depth=depth + 1)
     if kind == "array" and "items" in schema:
         _validate_schema_definition(schema["items"], depth=depth + 1)
-    if "enum" in schema and (
-        not isinstance(schema["enum"], list) or not schema["enum"]
-    ):
-        raise ValueError("Schema enum must be a non-empty list.")
+    for key in ("minimum", "maximum"):
+        if key in schema and (
+            isinstance(schema[key], bool)
+            or not isinstance(schema[key], (int, float))
+            or not math.isfinite(float(schema[key]))
+        ):
+            raise ValueError(f"Schema {key} must be a finite number.")
+    if "minimum" in schema and "maximum" in schema and schema["minimum"] > schema["maximum"]:
+        raise ValueError("Schema minimum cannot exceed maximum.")
+    for key in ("minLength", "maxLength", "minItems", "maxItems"):
+        if key in schema and (
+            isinstance(schema[key], bool) or not isinstance(schema[key], int) or schema[key] < 0
+        ):
+            raise ValueError(f"Schema {key} must be a non-negative integer.")
+    if "minLength" in schema and "maxLength" in schema and schema["minLength"] > schema["maxLength"]:
+        raise ValueError("Schema minLength cannot exceed maxLength.")
+    if "minItems" in schema and "maxItems" in schema and schema["minItems"] > schema["maxItems"]:
+        raise ValueError("Schema minItems cannot exceed maxItems.")
+    if "enum" in schema:
+        if not isinstance(schema["enum"], list) or not schema["enum"]:
+            raise ValueError("Schema enum must be a non-empty list.")
+        try:
+            json.dumps(schema["enum"], allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Schema enum values must be JSON-compatible.") from exc
 
 
 def _schema_errors(value: Any, schema: dict[str, Any], path: str = "$") -> list[str]:
@@ -213,7 +242,16 @@ class ToolRegistry:
         spec.validate_definition()
         if spec.name in self._tools:
             raise ValueError(f"Tool '{spec.name}' is already registered.")
-        self._tools[spec.name] = spec
+        self._tools[spec.name] = ToolSpec(
+            name=spec.name,
+            description=spec.description,
+            parameters=copy.deepcopy(spec.parameters),
+            handler=spec.handler,
+            permissions=frozenset(spec.permissions),
+            timeout_seconds=spec.timeout_seconds,
+            max_output_chars=spec.max_output_chars,
+            requires_approval=spec.requires_approval,
+        )
 
     def get(self, name: str) -> ToolSpec | None:
         return self._tools.get(name)
@@ -225,7 +263,7 @@ class ToolRegistry:
                 "function": {
                     "name": spec.name,
                     "description": spec.description,
-                    "parameters": spec.parameters,
+                    "parameters": copy.deepcopy(spec.parameters),
                 },
             }
             for spec in self._tools.values()
@@ -293,11 +331,22 @@ class ToolBroker:
         errors = _schema_errors(arguments, spec.parameters)
         if errors:
             return reject("Invalid tool arguments: " + " ".join(errors))
+        if not isinstance(granted_permissions, (set, frozenset)) or any(
+            not isinstance(item, str) for item in granted_permissions
+        ):
+            return reject("Granted permissions must be a set of permission names.", "denied")
         missing = set(spec.permissions) - set(granted_permissions)
         if missing:
             return reject("Missing permission(s): " + ", ".join(sorted(missing)), "denied")
         if spec.requires_approval:
-            if approval is None or not approval(spec, arguments):
+            try:
+                approved = approval is not None and bool(approval(spec, arguments))
+            except Exception as exc:
+                return reject(
+                    f"Approval could not be confirmed: {type(exc).__name__}: {exc}",
+                    "denied",
+                )
+            if not approved:
                 return reject("User approval was not granted.", "denied")
         if cancel_event is not None and cancel_event.is_set():
             return reject("Tool call cancelled before execution.", "cancelled")
@@ -370,16 +419,30 @@ class ToolBroker:
                 "original_characters": len(encoded),
             }
         safe_output = _redact(payload)
-        self._audit({
-            "audit_id": audit_id,
-            "call_id": invocation_id,
-            "tool_name": spec.name,
-            "status": "completed",
-            "output_sha256": hashlib.sha256(encoded.encode("utf-8")).hexdigest(),
-            "output": safe_output,
-            "duration_ms": duration,
-            "timestamp": datetime.now(UTC).isoformat(),
-        })
+        try:
+            self._audit({
+                "audit_id": audit_id,
+                "call_id": invocation_id,
+                "tool_name": spec.name,
+                "status": "completed",
+                "output_sha256": hashlib.sha256(encoded.encode("utf-8")).hexdigest(),
+                "output": safe_output,
+                "duration_ms": duration,
+                "timestamp": datetime.now(UTC).isoformat(),
+            })
+        except OSError as exc:
+            return ToolExecutionResult(
+                invocation_id,
+                spec.name,
+                "audit_failed",
+                output=safe_output,
+                error=(
+                    "The tool completed, but its audit record could not be saved. "
+                    f"Check the audit destination: {exc}"
+                ),
+                duration_ms=duration,
+                audit_id=audit_id,
+            )
         return ToolExecutionResult(
             invocation_id, spec.name, "completed", output=safe_output,
             duration_ms=duration, audit_id=audit_id,
