@@ -1,7 +1,7 @@
 import json
 import pytest
 from model_forge.datasets.importer import DatasetImportError
-from model_forge.datasets.transforms import normalise_record, prepare_dataset
+from model_forge.datasets.transforms import find_prepared_dataset, normalise_record, prepare_dataset
 
 def test_normalise_instruction_and_metadata():
     result = normalise_record({"instruction":"Add","input":"2+2","output":"4","source":"unit"})
@@ -70,3 +70,27 @@ def test_blank_text_rows_are_skipped_as_corpus_separators(tmp_path):
     manifest = json.loads((result["output_dir"] / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["source_records"] == 4
     assert manifest["unique_valid_records"] == 2
+
+
+
+def test_find_prepared_dataset_reuses_only_exact_source_and_settings(tmp_path):
+    source = tmp_path / "source.jsonl"
+    source.write_text(
+        "\n".join(json.dumps({"text": f"record {i}"}) for i in range(30)) + "\n",
+        encoding="utf-8",
+    )
+    output_root = tmp_path / "prepared"
+    first = prepare_dataset(source, output_root, seed=42, deduplicate=True)
+
+    reused = find_prepared_dataset(source, output_root, seed=42, deduplicate=True)
+    assert reused is not None
+    assert reused["reused"] is True
+    assert reused["output_dir"] == first["output_dir"]
+    assert reused["split_paths"] == first["split_paths"]
+    assert reused["counts"] == first["counts"]
+
+    assert find_prepared_dataset(source, output_root, seed=43, deduplicate=True) is None
+    assert find_prepared_dataset(source, output_root, seed=42, deduplicate=False) is None
+
+    source.write_text(source.read_text(encoding="utf-8") + json.dumps({"text": "new record"}) + "\n", encoding="utf-8")
+    assert find_prepared_dataset(source, output_root, seed=42, deduplicate=True) is None
