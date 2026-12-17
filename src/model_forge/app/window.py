@@ -93,7 +93,7 @@ class MainWindow(QMainWindow):
             ("Training token stream ready", "train_token_stream_path", "Tokenizer Studio"),
             ("Model training completed", "last_run_path", "Training Studio"),
         ]
-        for label, key, _target in steps:
+        for label, key, _ in steps:
             row = QLabel()
             row.setStyleSheet(
                 "QLabel { padding: 10px 12px; border: 1px solid palette(mid); "
