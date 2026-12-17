@@ -49,7 +49,12 @@ class WorkspaceState(QObject):
             self.changed.emit()
 
     def set_dataset_import(self, records_path: Any) -> None:
-        self._set(dataset_path=records_path)
+        self._set(
+            dataset_path=records_path,
+            train_split_path="", validation_split_path="", test_split_path="",
+            train_token_stream_path="", validation_token_stream_path="", test_token_stream_path="",
+            last_run_path="",
+        )
 
     def set_prepared_dataset(self, result: dict[str, Any]) -> None:
         paths = result.get("split_paths", {})
@@ -58,20 +63,26 @@ class WorkspaceState(QObject):
             train_split_path=paths.get("train", ""),
             validation_split_path=paths.get("validation", ""),
             test_split_path=paths.get("test", ""),
+            train_token_stream_path="", validation_token_stream_path="", test_token_stream_path="",
+            last_run_path="",
         )
 
     def set_tokenizer(self, tokenizer_path: Any, manifest_path: Any) -> None:
-        self._set(tokenizer_path=tokenizer_path, tokenizer_manifest_path=manifest_path)
+        self._set(
+            tokenizer_path=tokenizer_path, tokenizer_manifest_path=manifest_path,
+            config_path="", train_token_stream_path="", validation_token_stream_path="",
+            test_token_stream_path="", last_run_path="",
+        )
 
     def set_config(self, config_path: Any) -> None:
-        self._set(config_path=config_path)
+        self._set(config_path=config_path, last_run_path="")
 
     def set_token_stream(self, source_path: Any, result: dict[str, Any]) -> None:
         source_name = Path(str(source_path)).stem.lower()
         key = "validation_token_stream_path" if "validation" in source_name or "valid" in source_name else (
             "test_token_stream_path" if "test" in source_name else "train_token_stream_path"
         )
-        self._set(**{key: result.get("token_stream", "")})
+        self._set(**{key: result.get("token_stream", "")}, last_run_path="")
 
     def set_last_run(self, run_path: Any) -> None:
         self._set(last_run_path=run_path)
