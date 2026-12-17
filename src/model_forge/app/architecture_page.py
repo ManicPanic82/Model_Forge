@@ -7,11 +7,14 @@ from PySide6.QtWidgets import (
 )
 from model_forge.models.config import ModelConfig, forge_001_config
 from model_forge.models.token_stream import config_for_tokenizer
+from model_forge.app.workspace_state import WorkspaceState
+from pathlib import Path
 
 
 class ArchitecturePage(QWidget):
-    def __init__(self) -> None:
+    def __init__(self, workspace: WorkspaceState | None = None) -> None:
         super().__init__()
+        self._workspace = workspace
         self._config = forge_001_config()
         self._tokenizer_sha256: str | None = None
         layout = QVBoxLayout(self)
@@ -46,10 +49,13 @@ class ArchitecturePage(QWidget):
         validate.clicked.connect(self.update_estimate)
         save = QPushButton("Save config.json")
         save.clicked.connect(self.save_config)
-        use_tokenizer = QPushButton("Use tokenizer manifest")
+        use_tokenizer = QPushButton("Choose tokenizer manifest")
         use_tokenizer.clicked.connect(self.apply_tokenizer_manifest)
+        use_latest = QPushButton("Use latest tokenizer")
+        use_latest.clicked.connect(self.apply_latest_tokenizer)
         actions.addWidget(validate)
         actions.addWidget(use_tokenizer)
+        actions.addWidget(use_latest)
         actions.addWidget(save)
         for control in (self.vocab, self.hidden, self.layers, self.heads, self.kv_heads, self.intermediate, self.context):
             control.valueChanged.connect(self.update_estimate)
@@ -103,12 +109,22 @@ class ArchitecturePage(QWidget):
             "allocator fragmentation and data batches, so actual peak VRAM will be higher."
         )
 
+    def apply_latest_tokenizer(self) -> None:
+        path = self._workspace.tokenizer_manifest_path if self._workspace else ""
+        if not path or not Path(path).is_file():
+            QMessageBox.information(self, "No tokenizer available", "Train a tokenizer in Tokenizer Studio first.")
+            return
+        self._apply_manifest(path)
+
     def apply_tokenizer_manifest(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self, "Choose tokenizer manifest", "", "Tokenizer manifest (manifest.json)"
         )
         if not path:
             return
+        self._apply_manifest(path)
+
+    def _apply_manifest(self, path: str) -> None:
         try:
             updated = config_for_tokenizer(self.current_config(), path)
         except (OSError, ValueError, KeyError) as exc:
@@ -116,6 +132,8 @@ class ArchitecturePage(QWidget):
             return
         self._tokenizer_sha256 = updated.tokenizer_sha256
         self.vocab.setValue(updated.vocab_size)
+        if self._workspace:
+            self._workspace.set_tokenizer(Path(path).parent / "tokenizer.json", path)
         QMessageBox.information(
             self, "Tokenizer applied",
             f"Architecture vocabulary synchronised to {updated.vocab_size:,} tokens."
@@ -131,6 +149,8 @@ class ArchitecturePage(QWidget):
         if path:
             try:
                 config.save(path)
+                if self._workspace:
+                    self._workspace.set_config(path)
                 QMessageBox.information(self, "Configuration saved", f"Saved {path}")
             except OSError as exc:
                 QMessageBox.warning(self, "Save failed", str(exc))
