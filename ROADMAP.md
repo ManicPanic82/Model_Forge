@@ -60,12 +60,12 @@ This roadmap is the project delivery contract. A phase is complete only when its
 
 ## Phase 4: Architecture Studio and tokenizer pipeline
 
-**Progress:** validated decoder configuration, GQA/RoPE/RMSNorm/SwiGLU constraints, parameter counting, transparent static memory estimates, JSON config persistence and optional byte-level BPE tokenizer training are implemented. Model/tokenizer manifest integration and Transformers round-trip validation remain open.
+**Progress:** validated decoder configuration, GQA/RoPE/RMSNorm/SwiGLU constraints, parameter counting, transparent static memory estimates, JSON config persistence and optional byte-level BPE tokenizer training are implemented. Tokenizer manifest integration is implemented and hash-verified; Transformers round-trip validation remains open.
 
 - [x] Define a constrained decoder-only Transformer configuration.
 - [x] Implement byte-level BPE tokenizer training and special-token management.
 - [x] Save tokenizer.json, Transformers-compatible tokenizer metadata and a SHA-256 manifest.
-- [ ] Connect tokenizer manifest to model configuration and synchronise actual vocabulary size.
+- [x] Connect tokenizer manifest to model configuration and synchronise actual vocabulary size.
 - [ ] Validate tokenizer round-trip through Transformers.
 - [x] Provide parameter-count, context-length and approximate memory estimates.
 - [x] Validate model configuration before allocating GPU memory.
