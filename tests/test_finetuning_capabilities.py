@@ -35,7 +35,6 @@ def test_finetuning_capabilities_are_per_gpu_and_do_not_pool_vram():
         "peft": "0.21.3",
         "accelerate": "1.16.0",
         "datasets": "4.7.0",
-        "datasets": "4.7.0",
         "bitsandbytes": "0.51.0",
         "unsloth": "2026.12",
     }
@@ -76,7 +75,7 @@ def test_finetuning_capabilities_report_missing_optional_backend():
     assert any("bitsandbytes is not installed" in note for note in report.notes)
 
 
-def test_finetuning_capabilities_without_cuda_never_claim_gpu_backend_ready(monkeypatch):
+def test_finetuning_capabilities_without_cuda_never_claim_gpu_backend_ready():
     class CpuCuda:
         def is_available(self):
             return False
