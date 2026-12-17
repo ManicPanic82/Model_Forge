@@ -51,3 +51,21 @@ def test_training_page_blocks_mixed_precision_on_cpu(qtbot, tmp_path):
 
     assert page.start_button.isEnabled() is False
     assert "only supported on CUDA" in page.preflight_summary.text()
+
+
+def test_training_page_warns_when_output_folder_contains_training_state(qtbot, tmp_path):
+    from model_forge.models.config import ModelConfig
+
+    config_path = tmp_path / "config.json"
+    ModelConfig().save(config_path)
+    output = tmp_path / "Forge-001"
+    output.mkdir()
+    (output / "metrics.jsonl").write_text("", encoding="utf-8")
+
+    page = TrainingPage(JobManager())
+    qtbot.addWidget(page)
+    page.config_path.setText(str(config_path))
+    page.output_path.setText(str(output))
+
+    assert page.start_button.isEnabled() is False
+    assert "already contains training state" in page.preflight_summary.text()
