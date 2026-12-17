@@ -360,12 +360,18 @@ def run_sft(
                     bnb_4bit_compute_dtype=dtype,
                     bnb_4bit_use_double_quant=True,
                 )
+                model_init_kwargs["quantization_config"] = quantization_config
+            report(24, "Loading base model onto the selected GPU")
+            model = modules["transformers"].AutoModelForCausalLM.from_pretrained(
+                model_reference, **model_init_kwargs
+            )
+            if hasattr(model, "config"):
+                model.config.use_cache = False
 
         training_args = build_sft_training_args(
             config,
             modules["trl"].SFTConfig,
             has_validation=eval_dataset is not None,
-            model_init_kwargs=model_init_kwargs,
         )
 
         class JobProgressCallback(modules["transformers"].TrainerCallback):
@@ -393,7 +399,7 @@ def run_sft(
                 return control
 
         trainer_kwargs: dict[str, Any] = {
-            "model": model if config.backend == "unsloth" else model_reference,
+            "model": model,
             "args": training_args,
             "train_dataset": train_dataset,
             "eval_dataset": eval_dataset,
@@ -402,8 +408,6 @@ def run_sft(
         }
         if config.backend == "trl":
             trainer_kwargs["peft_config"] = peft_config
-            if quantization_config is not None:
-                trainer_kwargs["quantization_config"] = quantization_config
 
         report(24, "Initialising TRL supervised fine-tuning trainer")
         trainer = modules["trl"].SFTTrainer(**trainer_kwargs)
