@@ -63,7 +63,7 @@ python -m pip install -e ".[dev]"
 python -m model_forge
 ```
 
-The optional training, dataset and tokenizer dependencies are deliberately not installed by the desktop quick start. Install only the extras needed for a workflow. For scratch model and tokenizer work, use `python -m pip install -e ".[training,tokenizer]"`. The `training` extra installs PyTorch only. Pretrained-model fine-tuning dependencies are separate: `python -m pip install -e ".[finetuning]"`.
+The optional training, dataset and tokenizer dependencies are deliberately not installed by the desktop quick start. After installing from a checkout, verify that Python imports the intended working tree with `python -c "import model_forge; print(model_forge.__file__)"`; if you switch checkouts, run `python -m pip install -e .` from the intended repository directory. Install only the extras needed for a workflow. For scratch model and tokenizer work, use `python -m pip install -e ".[training,tokenizer]"`. The `training` extra installs PyTorch only. Pretrained-model fine-tuning dependencies are separate: `python -m pip install -e ".[finetuning]"`.
 
 ## Project status
 
