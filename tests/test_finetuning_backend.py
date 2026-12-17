@@ -487,7 +487,7 @@ def test_dataset_loader_uses_json_features_for_unstructured_tool_data(tmp_path):
         Json=JsonFeature, List=ListFeature, Features=Features
     )
     source = tmp_path / "train.jsonl"
-    source.write_text(json.dumps({"messages": [{"role": "assistant", "content": "Ready."}], "tools": tools}) + "\\n", encoding="utf-8")
+    source.write_text(json.dumps({"messages": [{"role": "assistant", "content": "Ready."}], "tools": tools}) + "\n", encoding="utf-8")
     cleaned = _load_dataset(
         load_dataset,
         source,
