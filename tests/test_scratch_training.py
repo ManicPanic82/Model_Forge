@@ -101,3 +101,53 @@ def test_scratch_training_supports_activation_checkpointing(tmp_path):
     assert result["status"] == "completed"
     assert result["history"][0]["activation_checkpointing"] == 1
     assert result["history"][0]["precision"] == "fp32"
+
+
+def test_resume_rejects_changed_training_configuration(tmp_path):
+    tokens = torch.randint(0, 512, (256,))
+    original = ScratchTrainingConfig(
+        max_steps=1, batch_size=2, sequence_length=8,
+        learning_rate=3e-4, eval_interval=0, checkpoint_interval=1,
+    )
+    initial = train_scratch_model(tiny_model(), tokens, tmp_path, original)
+    changed = ScratchTrainingConfig(
+        max_steps=2, batch_size=2, sequence_length=8,
+        learning_rate=1e-4, eval_interval=0, checkpoint_interval=1,
+    )
+    with pytest.raises(ValueError, match="training configuration"):
+        train_scratch_model(
+            tiny_model(), tokens, tmp_path, changed, resume_from=initial["checkpoint"]
+        )
+
+
+def test_cancelled_training_can_resume_from_last_checkpoint(tmp_path):
+    import threading
+
+    tokens = torch.randint(0, 512, (256,))
+    config = ScratchTrainingConfig(
+        max_steps=3, batch_size=2, sequence_length=8,
+        eval_interval=0, checkpoint_interval=1,
+    )
+    cancel = threading.Event()
+
+    def stop_after_first_step(step, metrics):
+        if step == 1:
+            cancel.set()
+
+    interrupted = train_scratch_model(
+        tiny_model(), tokens, tmp_path, config,
+        cancel_event=cancel, progress=stop_after_first_step,
+    )
+    assert interrupted["status"] == "cancelled"
+    assert interrupted["step"] == 1
+
+    resumed_config = ScratchTrainingConfig(
+        max_steps=2, batch_size=2, sequence_length=8,
+        eval_interval=0, checkpoint_interval=1,
+    )
+    resumed = train_scratch_model(
+        tiny_model(), tokens, tmp_path, resumed_config,
+        resume_from=interrupted["checkpoint"],
+    )
+    assert resumed["status"] == "completed"
+    assert resumed["step"] == 2
