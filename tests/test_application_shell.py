@@ -2,6 +2,7 @@ from PySide6.QtWidgets import QTabWidget
 
 from model_forge.app.evaluation_page import EvaluationPage
 from model_forge.app.export_page import ExportPage
+from model_forge.app.inference_page import InferencePage
 from model_forge.app.registry_page import RegistryPage
 from model_forge.app.window import MainWindow
 
@@ -17,6 +18,7 @@ def test_main_window_has_expected_workflow_tabs(qtbot):
     assert isinstance(tabs.widget(labels.index("Evaluation")), EvaluationPage)
     assert isinstance(tabs.widget(labels.index("Registry")), RegistryPage)
     assert isinstance(tabs.widget(labels.index("Export")), ExportPage)
+    assert isinstance(tabs.widget(labels.index("Inference")), InferencePage)
     assert labels == [
         "Dashboard",
         "Hardware",
@@ -32,6 +34,7 @@ def test_main_window_has_expected_workflow_tabs(qtbot):
         "Registry",
         "Settings",
         "Export",
+        "Inference",
     ]
 
 
