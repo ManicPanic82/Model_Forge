@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 from pathlib import Path
+import subprocess
 
 from PySide6.QtWidgets import (
     QFileDialog, QComboBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QLabel,
     QMessageBox, QPushButton, QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget, QLineEdit, QCheckBox,
+    QProgressBar,
 )
 
 from model_forge.core.jobs import JobManager
 from model_forge.app.workspace_state import WorkspaceState
+from model_forge.core.settings import SettingsStore
 
 
 def _execute_training(
@@ -213,7 +216,9 @@ class TrainingPage(QWidget):
         super().__init__()
         self._jobs = jobs
         self._workspace = workspace
+        self._settings = SettingsStore()
         self._job_id: str | None = None
+        self._preflight_blocked = False
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(10)
@@ -237,7 +242,7 @@ class TrainingPage(QWidget):
         self.validation_path = QLineEdit(validation_value)
         self.validation_path.setPlaceholderText("Optional validation token stream")
         self.resume_path = QLineEdit("")
-        self.output_path = QLineEdit(str(Path.home() / "ModelForgeRuns" / "Forge-001"))
+        self.output_path = QLineEdit(str(self._next_run_directory()))
         form.addRow("Architecture config", self._browse_row(self.config_path, "config"))
         form.addRow("Packed training tokens", self._browse_row(self.token_path, "tokens"))
         form.addRow("Packed validation tokens (optional)", self._browse_row(self.validation_path, "validation"))
@@ -278,6 +283,12 @@ class TrainingPage(QWidget):
         ]:
             form.addRow(label, control)
 
+        self.preflight_summary = QLabel("Preflight: choose a model config to inspect its resource requirements.")
+        self.preflight_summary.setWordWrap(True)
+        self.preflight_summary.setStyleSheet("QLabel { padding: 9px; border: 1px solid palette(mid); border-radius: 5px; }")
+        self.progress = QProgressBar()
+        self.progress.setRange(0, 100)
+        self.progress.setValue(0)
         actions = QHBoxLayout()
         self.start_button = QPushButton("Start training")
         self.start_button.clicked.connect(self.start_training)
@@ -293,6 +304,8 @@ class TrainingPage(QWidget):
         layout.addWidget(heading)
         layout.addWidget(intro)
         layout.addLayout(form)
+        layout.addWidget(self.preflight_summary)
+        layout.addWidget(self.progress)
         layout.addLayout(actions)
         layout.addWidget(self.report, 1)
 
@@ -300,6 +313,12 @@ class TrainingPage(QWidget):
         self._jobs.job_succeeded.connect(self._on_success)
         self._jobs.job_failed.connect(self._on_failure)
         self._jobs.job_cancelled.connect(self._on_cancelled)
+        self.config_path.textChanged.connect(self._refresh_preflight)
+        self.device.currentTextChanged.connect(self._refresh_preflight)
+        self.precision.currentTextChanged.connect(self._refresh_preflight)
+        self.sequence.valueChanged.connect(self._refresh_preflight)
+        self.batch.valueChanged.connect(self._refresh_preflight)
+        self._refresh_preflight()
         self._workspace_autofill = {
             "config_path": self.config_path.text(),
             "token_path": self.token_path.text(),
@@ -308,6 +327,86 @@ class TrainingPage(QWidget):
         if self._workspace:
             self._workspace.changed.connect(self._sync_workspace_artifacts)
             self._sync_workspace_artifacts()
+
+    def _next_run_directory(self) -> Path:
+        outputs = self._settings.load_paths().outputs / "runs"
+        outputs.mkdir(parents=True, exist_ok=True)
+        index = 1
+        while (outputs / f"Forge-{index:03d}").exists():
+            index += 1
+        return outputs / f"Forge-{index:03d}"
+
+    def _refresh_preflight(self, *_args) -> None:
+        """Show static resource requirements and a best-effort free-VRAM check."""
+        from model_forge.models.config import ModelConfig
+
+        config_path = Path(self.config_path.text()).expanduser() if self.config_path.text().strip() else None
+        if config_path is None or not config_path.is_file():
+            self.preflight_summary.setText("Preflight: choose an existing model config to inspect its resource requirements.")
+            self._preflight_blocked = False
+            self.start_button.setEnabled(self._job_id is None)
+            return
+        try:
+            config = ModelConfig.load(config_path)
+            estimate = config.resource_estimate()
+        except (OSError, ValueError, TypeError) as exc:
+            self.preflight_summary.setText(f"Preflight blocked: {exc}")
+            self._preflight_blocked = True
+            self.start_button.setEnabled(False)
+            return
+
+        selected_device = self.device.currentText()
+        selected_precision = self.precision.currentText().split(" ", 1)[0].lower()
+        is_cpu = selected_device == "CPU"
+        if is_cpu and selected_precision != "fp32":
+            self.preflight_summary.setText(
+                f"Preflight blocked: {selected_precision.upper()} is only supported on CUDA. "
+                f"Model: {estimate['parameters']:,} parameters | static training estimate "
+                f"{estimate['full_training_static_gib']:.3f} GiB."
+            )
+            self._preflight_blocked = True
+            self.start_button.setEnabled(False)
+            return
+
+        device_text = "CPU" if is_cpu else "CUDA (GPU 0)" if selected_device == "CUDA" else "Auto (CUDA if available)"
+        free_gib = None
+        gpu_name = None
+        if not is_cpu:
+            try:
+                result = subprocess.run(
+                    ["nvidia-smi", "--query-gpu=name,memory.free", "--format=csv,noheader,nounits"],
+                    capture_output=True, text=True, timeout=2, check=False,
+                )
+                if result.returncode == 0 and result.stdout.strip():
+                    first = result.stdout.strip().splitlines()[0].split(",")
+                    gpu_name = first[0].strip()
+                    free_gib = float(first[1].strip()) / 1024
+            except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+                pass
+        static_required = float(estimate["full_training_static_gib"]) * 1.35
+        if free_gib is not None and static_required > free_gib:
+            self.preflight_summary.setText(
+                f"Preflight blocked: {gpu_name} has {free_gib:.2f} GiB free, while static model "
+                f"training state needs approximately {static_required:.2f} GiB including reserve. "
+                "Activations and workspaces require additional memory."
+            )
+            self._preflight_blocked = True
+            self.start_button.setEnabled(False)
+            return
+        warning = (
+            "Live VRAM unavailable; runtime preflight will verify fit."
+            if free_gib is None and not is_cpu else
+            "Static estimate fits; runtime preflight must still verify activations and workspaces."
+            if not is_cpu else "CPU FP32 selected."
+        )
+        free_text = f" | {gpu_name}: {free_gib:.2f} GiB free" if free_gib is not None else ""
+        self.preflight_summary.setText(
+            f"Ready for runtime check | {estimate['parameters']:,} parameters | "
+            f"{estimate['full_training_static_gib']:.3f} GiB static training estimate | "
+            f"{device_text}{free_text} | {selected_precision.upper()}. {warning}"
+        )
+        self._preflight_blocked = False
+        self.start_button.setEnabled(self._job_id is None)
 
     def _sync_workspace_artifacts(self) -> None:
         """Fill untouched input fields when upstream studios publish new artifacts."""
@@ -381,6 +480,9 @@ class TrainingPage(QWidget):
         config_path = self.config_path.text()
         token_path = self.token_path.text()
         output_path = self.output_path.text()
+        if self._preflight_blocked:
+            QMessageBox.warning(self, "Training preflight blocked", self.preflight_summary.text())
+            return
         if not config_path.strip() or not token_path.strip():
             QMessageBox.information(
                 self, "Training inputs required",
@@ -401,14 +503,19 @@ class TrainingPage(QWidget):
         )
         self.start_button.setEnabled(False)
         self.cancel_button.setEnabled(True)
+        self.cancel_button.setText("Cancel run")
+        self.progress.setValue(0)
 
     def cancel_training(self) -> None:
         if self._job_id and self._jobs.cancel(self._job_id):
-            self.report.appendPlainText("Cancellation requested. Finishing the current training step...")
+            self.cancel_button.setEnabled(False)
+            self.cancel_button.setText("Cancelling…")
+            self.report.appendPlainText("Cancellation requested. Finishing the current training step…")
 
     def _on_progress(self, job_id: str, percent: int, message: str) -> None:
         if job_id != self._job_id:
             return
+        self.progress.setValue(max(0, min(100, percent)))
         if message.startswith("PREFLIGHT_CONFIG "):
             import json
             try:
@@ -438,6 +545,8 @@ class TrainingPage(QWidget):
         self._job_id = None
         self.start_button.setEnabled(True)
         self.cancel_button.setEnabled(False)
+        self.cancel_button.setText("Cancel run")
+        self._refresh_preflight()
 
     def _on_success(self, job_id: str, result: object) -> None:
         if job_id != self._job_id or not isinstance(result, dict):
@@ -461,7 +570,9 @@ class TrainingPage(QWidget):
 
     def _on_failure(self, job_id: str, details: str) -> None:
         if job_id == self._job_id:
-            self.report.appendPlainText(f"\nTraining failed:\n{details}")
+            message = details.strip().splitlines()[-1] if details.strip() else "Unknown error"
+            self.report.appendPlainText(f"\nTraining failed: {message}")
+            self.report.appendPlainText("Full diagnostic details are available in the background job record.")
             self._finish_ui()
 
     def _on_cancelled(self, job_id: str) -> None:
