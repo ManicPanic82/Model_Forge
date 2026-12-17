@@ -136,9 +136,10 @@ def create_checkpoint_bundle(
             "model_config": config_file.name,
             "tokenizer_sha256": tokenizer_manifest["tokenizer_sha256"],
             "source": {
-                "checkpoint_path": str(checkpoint),
-                "config_path": str(config_file),
-                "tokenizer_path": str(tokenizer_root),
+                "checkpoint_filename": checkpoint.name,
+                "config_filename": config_file.name,
+                "tokenizer_directory_name": tokenizer_root.name,
+                "absolute_paths_omitted_for_privacy": True,
             },
             "files": {
                 path.relative_to(temporary).as_posix(): {
